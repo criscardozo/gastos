@@ -9,7 +9,7 @@ terminarla. Una sección que dice **PENDIENTE** todavía no se revisó.
 
 | Parte | Estado |
 |---|---|
-| 1. UI web | hecha (capturas en claro; oscuro parcial) |
+| 1. UI web | hecha |
 | 2. UI iOS | PENDIENTE |
 | 3. Bugs y mejoras de iOS (código) | PENDIENTE — revisión en curso |
 | 4. Bugs y mejoras de web (código) | PENDIENTE — revisión en curso |
@@ -65,3 +65,40 @@ desglose por persona, que hoy no está en Inicio.
 Categoría (formulario de Gastos) y el selector de gasto del panel del banco son
 `<select>` del navegador, con otra tipografía y otro borde que el resto. El
 filtro de categorías de Datos ya es propio; se puede reusar ese patrón.
+
+### W-UI-7 · Estadísticas repite "🇦🇺 AUD" al lado de cada importe
+
+En una sola pantalla aparece más de quince veces. La app es de una sola moneda
+(el USD del banco es la única excepción y ya se distingue con `US$`). Propuesta:
+sacar la etiqueta AUD de los importes y dejarla solo donde conviven las dos
+monedas (Servicios, Tarjetas, "Confirmado por el banco").
+
+### W-UI-8 · Estadísticas y Datos hablan de rangos distintos
+
+Datos ahora ofrece "Ciclo actual / Ciclo anterior" (entre una vez que hicieron
+las cuentas y la siguiente). Estadísticas sigue con "Período actual / Este mes /
+90 días / 6 meses / Anual". Si el ciclo es la unidad con la que miran los
+números, falta en Estadísticas. **A decidir por Cristian:** ¿se suma "Ciclo
+actual" a Estadísticas, o son dos miradas distintas a propósito?
+
+### W-UI-9 · Estadísticas: "Por día de la semana" con seis filas en $0.00
+
+Con pocos datos, la tarjeta es una lista de ceros. Propuesta: barras verticales
+compactas (siete columnas) en vez de siete filas, que además deja ver la forma
+de la semana de un vistazo.
+
+### W-UI-10 · Ajustes también queda en media pantalla
+
+Mismo caso que W-UI-1: columna de ~660 px. Propuesta: dos columnas — presupuesto,
+idioma y tema a la izquierda; categorías a la derecha.
+
+### Lo que está bien y no tocaría
+
+- El modo oscuro de Gastos, Inicio y Tarjetas se ve cuidado: contraste correcto
+  y los mismos pesos que en claro.
+- Datos, después de los cambios de esta semana (ciclos, filtro afuera de la
+  tabla, fechas día/mes/año), quedó consistente.
+- La barra lateral y los encabezados de página son uniformes.
+
+No se miró: los diálogos de edición uno por uno, los estados de error, ni el
+ancho intermedio entre `lg` y 1440 px.
