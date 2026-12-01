@@ -608,6 +608,7 @@
     "promptDone": "Listo"
   },
   "a11y": {
+    "datePlaceholder": "DD/MM/AAAA",
     "previousPeriod": "Período anterior",
     "nextPeriod": "Período siguiente",
     "date": "Fecha",

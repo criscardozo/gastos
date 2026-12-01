@@ -165,10 +165,15 @@ export function formatDayMonthYear(iso: string): string {
 
 /**
  * "30/12/2026" → "2026-12-30"; null unless it is a real calendar day.
- * Day and month may have one digit ("3/1/2027"); the year needs four.
+ * Day and month may have one digit ("3/1/2027"), the separator may be "/", "-"
+ * or "." , and eight bare digits read as DDMMYYYY ("03012027"). The year
+ * needs four digits: "1/2/27" is refused rather than guessed.
  */
 export function parseDayMonthYear(text: string): string | null {
-  const match = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(text);
+  const trimmed = text.trim();
+  const match =
+    /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(trimmed) ??
+    /^(\d{2})(\d{2})(\d{4})$/.exec(trimmed);
   if (match === null) return null;
   const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const probe = new Date(Date.UTC(year, month - 1, day));
@@ -180,15 +185,4 @@ export function parseDayMonthYear(text: string): string | null {
     return null;
   }
   return `${match[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-}
-
-/**
- * What the field shows while typing: digits only, slashes put in as the day
- * and month fill, never more than DD/MM/YYYY.
- */
-export function maskDayMonthYear(typed: string): string {
-  const digits = typed.replace(/\D/g, "").slice(0, 8);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }

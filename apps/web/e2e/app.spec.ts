@@ -1479,6 +1479,56 @@ test("Servicios shows what was paid last month, to the cent", async ({ page, req
 // way to "no expenses in this range" as soon as the filter left nothing — the
 // filter going with it, so unticking every category left no way back short
 // of changing the range, under a sentence that was not even true.
+// The day-first date field (components/ui/date-input.tsx). Its first version
+// re-masked the text on every keystroke: a digit fixed in the middle shifted
+// the rest, a one-digit day could not be typed, backspace over "/" did
+// nothing. The field now keeps the text as typed and tidies it on blur.
+test("a date field takes a one-digit day and a fix in the middle", async ({ page }) => {
+  const email = `e2e-datefield-${Date.now()}@test.dev`;
+  await page.goto("/");
+  await page.waitForFunction(() => typeof window.__devSignIn === "function");
+  await page.evaluate((e) => window.__devSignIn!("Fecha Tester", e), email);
+  await expect(page.getByText("¿Armamos el hogar?")).toBeVisible();
+  await page.getByText("Crear nuestro hogar").click();
+  await page.getByRole("button", { name: "Listo, a gastar con criterio" }).click();
+  await expect(page.getByText("Te queda")).toBeVisible({ timeout: 20_000 });
+
+  await page.goto("/datos");
+  await page.getByRole("tab", { name: "Personalizado" }).click();
+  const from = page.getByLabel("Desde");
+  const to = page.getByLabel("Hasta");
+
+  // One digit for day and month, then tidied on blur.
+  await to.fill("");
+  await to.pressSequentially("3/1/2027");
+  await to.blur();
+  await expect(to).toHaveValue("03/01/2027");
+
+  // A fix in the middle: put the caret after the day's "0" and change it.
+  await from.fill("10/12/2026");
+  await from.blur();
+  await expect(from).toHaveValue("10/12/2026");
+  await from.click();
+  // Caret right after "10" (Home does not move it in Chromium on macOS).
+  await from.evaluate((el: HTMLInputElement) => el.setSelectionRange(2, 2));
+  await from.press("Backspace");
+  await from.press("5");
+  await expect(from).toHaveValue("15/12/2026");
+  await from.blur();
+  await expect(from).toHaveValue("15/12/2026");
+  // And the range really moved: the heading states the resolved dates.
+  await expect(page.getByText(/15 dic – 3 ene/)).toBeVisible();
+
+  // Backspace over a slash removes it, like in any text field.
+  await to.click();
+  await to.evaluate((el: HTMLInputElement) => el.setSelectionRange(10, 10));
+  for (let i = 0; i < 5; i++) await to.press("Backspace");
+  await expect(to).toHaveValue("03/01");
+  // Half a date is not accepted: blur puts the stored one back.
+  await to.blur();
+  await expect(to).toHaveValue("03/01/2027");
+});
+
 test("Datos keeps its category filter when the filter leaves nothing", async ({ page }) => {
   const email = `e2e-datos-filter-${Date.now()}@test.dev`;
   await page.goto("/");

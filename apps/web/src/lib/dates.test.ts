@@ -8,7 +8,6 @@ import {
   formatMonthLabel,
   formatPeriodRange,
   formatShortDate,
-  maskDayMonthYear,
   parseDayMonthYear,
 } from "./dates";
 
@@ -105,10 +104,12 @@ describe("day-first date fields", () => {
     expect(parseDayMonthYear("")).toBeNull();
   });
 
-  it("puts the slashes in while typing", () => {
-    expect(maskDayMonthYear("3")).toBe("3");
-    expect(maskDayMonthYear("301")).toBe("30/1");
-    expect(maskDayMonthYear("30122026")).toBe("30/12/2026");
-    expect(maskDayMonthYear("30/12/2026999")).toBe("30/12/2026");
+  it("takes the shapes people type", () => {
+    expect(parseDayMonthYear("03012027")).toBe("2027-01-03");
+    expect(parseDayMonthYear("3-1-2027")).toBe("2027-01-03");
+    expect(parseDayMonthYear(" 3.1.2027 ")).toBe("2027-01-03");
+    // Half-typed: not a date yet, so nothing reaches the caller.
+    expect(parseDayMonthYear("30/12/202")).toBeNull();
+    expect(parseDayMonthYear("30/1")).toBeNull();
   });
 });

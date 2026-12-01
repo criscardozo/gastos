@@ -12,13 +12,10 @@
 // and `onChange` speak "YYYY-MM-DD", or "" when cleared.
 
 import { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 
 import { Icon } from "@/components/ui/icon";
-import {
-  formatDayMonthYear,
-  maskDayMonthYear,
-  parseDayMonthYear,
-} from "@/lib/dates";
+import { formatDayMonthYear, parseDayMonthYear } from "@/lib/dates";
 
 export function DateInput({
   value,
@@ -35,6 +32,7 @@ export function DateInput({
   className?: string;
   "aria-label"?: string;
 }) {
+  const t = useTranslations("a11y");
   const picker = useRef<HTMLInputElement | null>(null);
   // What is typed, while it is being typed. Null = show the value as stored.
   const [draft, setDraft] = useState<string | null>(null);
@@ -42,16 +40,21 @@ export function DateInput({
   const inRange = (iso: string) =>
     (min === undefined || iso >= min) && (max === undefined || iso <= max);
 
+  // The text is left exactly as typed while the field has focus. It used to be
+  // re-masked on every keystroke, which rebuilt the whole string from its
+  // digits: fixing one digit in the middle shifted every digit after it
+  // ("30/12/2026" with a 1 slipped in read "31/01/2202"), a one-digit day
+  // could not be typed, and backspace over a slash did nothing. The tidy
+  // DD/MM/YYYY comes back on blur.
   const type = (typed: string) => {
-    const masked = maskDayMonthYear(typed);
-    setDraft(masked);
-    if (masked === "") {
+    setDraft(typed);
+    if (typed.trim() === "") {
       onChange("");
       return;
     }
     // Only a whole, real, allowed day reaches the caller: half a date would
     // otherwise move a range or a form under the person still typing it.
-    const iso = parseDayMonthYear(masked);
+    const iso = parseDayMonthYear(typed);
     if (iso !== null && inRange(iso)) onChange(iso);
   };
 
@@ -70,15 +73,19 @@ export function DateInput({
     <span className={`relative inline-flex items-center gap-2 ${className}`}>
       <input
         type="text"
-        inputMode="numeric"
+        // Plain text, not inputMode="numeric": that keyboard has no "/".
+        inputMode="text"
         autoComplete="off"
-        placeholder="DD/MM/AAAA"
+        placeholder={t("datePlaceholder")}
         aria-label={ariaLabel}
         value={draft ?? formatDayMonthYear(value)}
         onChange={(event) => type(event.target.value)}
         // A half-typed or impossible date goes back to the stored one rather
-        // than staying on screen looking accepted.
+        // than staying on screen looking accepted; a valid one is shown tidy.
         onBlur={() => setDraft(null)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") setDraft(null);
+        }}
         className="tnum w-[10.5ch] min-w-0 flex-1 border-none bg-transparent p-0 text-inherit outline-none placeholder:text-ink-3"
       />
       <button

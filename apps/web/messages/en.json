@@ -608,6 +608,7 @@
     "promptDone": "Done"
   },
   "a11y": {
+    "datePlaceholder": "DD/MM/YYYY",
     "previousPeriod": "Previous period",
     "nextPeriod": "Next period",
     "date": "Date",
