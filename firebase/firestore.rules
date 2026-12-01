@@ -192,6 +192,12 @@ service cloud.firestore {
       return timestamp.date(int(value[0:4]), int(value[5:7]), int(value[8:10]));
     }
 
+    // A period whose end date is no more than three days behind the server
+    // clock: the one under way, or the one that just ended. See (b) and (d).
+    function isRecentPeriod(period) {
+      return calendarDateInstant(period.endDate) >= request.time - duration.value(3, 'd');
+    }
+
     function isServerTimestamp(value) {
       return value is timestamp && value == request.time;
     }
@@ -610,6 +616,12 @@ service cloud.firestore {
         // Five shapes of update, and nothing else — (d) and (e) are explained
         // where they are written, below.
         //
+        // (b) and (d) move the end date OUT, and both are only for the period
+        // under way or the one just ended: its current end date may be at most
+        // three days behind the server clock (the same allowance as (e), for
+        // every timezone). Without it a settled period from last month could
+        // be stretched over the ones that followed (2026-12-01 review, INF-6).
+        //
         // (a) Re-budgeting: the amount, and what of it was carried in — which
         //     is that amount's explanation. Boundaries do not move. May carry
         //     the confirmation, since answering the sheet is what re-budgets.
@@ -644,7 +656,8 @@ service cloud.firestore {
               && request.resource.data.startDate == resource.data.startDate
               && request.resource.data.endDate > resource.data.endDate
               && request.resource.data.amountCents >= resource.data.amountCents
-              && request.resource.data.source == 'custom')
+              && request.resource.data.source == 'custom'
+              && isRecentPeriod(resource.data))
             // (d) stretch: buying DAYS, not money. Moves the end date out and
             //     touches nothing else — not the amount, not the period type,
             //     not the carried-in figure. That is what makes it different
@@ -666,7 +679,8 @@ service cloud.firestore {
               && request.resource.data.startDate == resource.data.startDate
               && request.resource.data.period == resource.data.period
               && request.resource.data.amountCents == resource.data.amountCents
-              && request.resource.data.endDate > resource.data.endDate)
+              && request.resource.data.endDate > resource.data.endDate
+              && isRecentPeriod(resource.data))
             // (e) start the next period early: the end date moves IN, to
             //     yesterday, touching nothing else — and the next period is
             //     created from today in the SAME batch, so the days given up

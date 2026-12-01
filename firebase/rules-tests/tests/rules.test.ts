@@ -81,6 +81,12 @@ async function seedInvite() {
 
 // ============================ users ============================
 
+/** A calendar date `offset` days from now, UTC — for rules that compare a
+ * period's dates with the server clock. */
+function dayFromNow(offset: number): string {
+  return new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+}
+
 describe("users/{uid}", () => {
   it("owner can create a valid user doc", async () => {
     await assertSucceeds(setDoc(doc(db(env, ALICE), "users", ALICE), userDoc()));
@@ -1222,13 +1228,15 @@ describe("households/{id}/periodBudgets", () => {
   });
 
   it("the week under way can be stretched into a fortnight, once and forwards", async () => {
-    const ref = doc(db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", "2026-08-07");
+    // Dates around today: (b) is only for the period under way (INF-6).
+    const start = dayFromNow(-3);
+    const ref = doc(db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", start);
     await seed(env, async (admin) => {
       await setDoc(
-        doc(admin, "households", HOUSEHOLD, "periodBudgets", "2026-08-07"),
+        doc(admin, "households", HOUSEHOLD, "periodBudgets", start),
         periodBudgetDoc({
-          startDate: "2026-08-07",
-          endDate: "2026-08-13",
+          startDate: start,
+          endDate: dayFromNow(3),
           period: "weekly",
           amountCents: 45000,
           rolloverCents: 5000,
@@ -1236,18 +1244,47 @@ describe("households/{id}/periodBudgets", () => {
       );
     });
 
-    // Friday-to-Thursday week becomes Friday-to-Thursday fortnight, with a
-    // week's budget added. The carried-in figure describes what came in at the
-    // START, so it does not move.
+    // A week becomes a fortnight, with a week's budget added. The carried-in
+    // figure describes what came in at the START, so it does not move.
     await assertSucceeds(
       updateDoc(ref, {
         period: "fortnightly",
-        endDate: "2026-08-20",
+        endDate: dayFromNow(10),
         amountCents: 90000,
         source: "custom",
         updatedAt: serverTimestamp(),
       }),
     );
+  });
+
+  it("only the period under way, or the one just ended, can be extended or stretched", async () => {
+    // A settled period from weeks ago is the record this collection keeps;
+    // moving its end date out would lay it over the periods that followed.
+    const start = dayFromNow(-40);
+    const ref = doc(db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", start);
+    await seed(env, async (admin) => {
+      await setDoc(
+        doc(admin, "households", HOUSEHOLD, "periodBudgets", start),
+        periodBudgetDoc({
+          startDate: start,
+          endDate: dayFromNow(-34),
+          period: "weekly",
+          amountCents: 45000,
+        }),
+      );
+    });
+    // (b) extend into a fortnight
+    await assertFails(
+      updateDoc(ref, {
+        period: "fortnightly",
+        endDate: dayFromNow(-27),
+        amountCents: 90000,
+        source: "custom",
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    // (d) stretch
+    await assertFails(updateDoc(ref, { endDate: dayFromNow(-30), updatedAt: serverTimestamp() }));
   });
 
   it("an extension cannot shrink, reverse, or move the start", async () => {
@@ -1467,20 +1504,22 @@ describe("households/{id}/periodBudgets", () => {
   // Sunday so the next one starts on a Monday.
 
   it("a member can stretch a period's end date without touching the amount", async () => {
-    const ref = doc(db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", "2026-08-28");
+    // Around today: a stretch is only for the period under way (INF-6).
+    const start = dayFromNow(-3);
+    const ref = doc(db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", start);
     await seed(env, async (admin) => {
       await setDoc(
-        doc(admin, "households", HOUSEHOLD, "periodBudgets", "2026-08-28"),
+        doc(admin, "households", HOUSEHOLD, "periodBudgets", start),
         periodBudgetDoc({
-          startDate: "2026-08-28",
-          endDate: "2026-09-03",
+          startDate: start,
+          endDate: dayFromNow(3),
           period: "weekly",
           amountCents: 18386,
         }),
       );
     });
     await assertSucceeds(
-      updateDoc(ref, { endDate: "2026-09-06", updatedAt: serverTimestamp() }),
+      updateDoc(ref, { endDate: dayFromNow(6), updatedAt: serverTimestamp() }),
     );
   });
 
