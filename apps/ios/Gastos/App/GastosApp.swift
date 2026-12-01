@@ -27,11 +27,12 @@ struct GastosApp: App {
                 .environment(model)
                 .onOpenURL { url in
                     if url.scheme == "gastos" {
-                        // gastos://nuevo | ://historial | ://cargos —
-                        // deep links usable from a plain "Open URL" Shortcut.
+                        // gastos://nuevo | ://historial | ://cargos | ://resumen
+                        // — deep links usable from a plain "Open URL" Shortcut.
                         switch url.host {
                         case "cargos": AppModel.requestBankCharges()
                         case "historial": AppModel.requestHistory()
+                        case "resumen": AppModel.requestSummary()
                         default: AppModel.requestQuickEntry()
                         }
                         return

@@ -272,6 +272,15 @@ final class AppModel {
         }
     }
 
+    /// Jump to Resumen (gastos://resumen) — where the widget sends you once
+    /// its period has ended.
+    static func requestSummary() {
+        whenReady {
+            $0.selectedTab = .summary
+            $0.summaryPath = []
+        }
+    }
+
     /// Jump to the history tab (gastos://historial).
     static func requestHistory() {
         whenReady { $0.selectedTab = .history }

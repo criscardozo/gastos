@@ -51,7 +51,12 @@ struct BudgetWidgetView: View {
 
     var body: some View {
         Group {
-            if let snapshot = entry.snapshot {
+            // A snapshot of a period that already ended is not shown: its
+            // figure is last period's, and read on the home screen it looked
+            // like this one's until the app was next opened (2026-12-01 review).
+            if let snapshot = entry.snapshot, snapshot.daysLeft(now: entry.date) == nil {
+                ended
+            } else if let snapshot = entry.snapshot {
                 switch family {
                 case .accessoryCircular:
                     circular(snapshot)
@@ -177,6 +182,34 @@ struct BudgetWidgetView: View {
 
     private func inline(_ snapshot: BudgetSnapshot) -> some View {
         Text(remainingText(snapshot))
+    }
+
+    // MARK: Period ended (the snapshot is last period's)
+
+    private var ended: some View {
+        Group {
+            switch family {
+            case .accessoryCircular:
+                Image(systemName: "arrow.up.forward.app")
+            case .accessoryInline, .accessoryRectangular:
+                Text(String(localized: "widget.ended.title"))
+            default:
+                VStack(spacing: 5) {
+                    Image(systemName: "calendar.badge.checkmark")
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(WidgetTheme.inkTertiary)
+                    Text(String(localized: "widget.ended.title"))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(WidgetTheme.ink)
+                        .multilineTextAlignment(.center)
+                    Text(String(localized: "widget.ended.body"))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(WidgetTheme.inkSecondary)
+                        .multilineTextAlignment(.center)
+                }
+                .widgetURL(URL(string: "gastos://resumen"))
+            }
+        }
     }
 
     // MARK: Empty state (no snapshot written yet)

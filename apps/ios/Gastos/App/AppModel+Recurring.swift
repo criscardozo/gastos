@@ -60,16 +60,21 @@ extension AppModel {
     /// first thing the rule should file. It sat in the pending list instead,
     /// and the rule looked like it had not worked.
     func claims(of rule: RecurringRuleDoc) -> [ClaimedCharge] {
-        expenseBankCharges.compactMap { claim(charge: $0, under: [rule]) }
+        // The rate once for the whole list: learnedBankRate merges, dedupes and
+        // sorts ~45 days of expenses, and was worked out again for every
+        // pending charge (2026-12-01 review).
+        let rate = learnedBankRate
+        return expenseBankCharges.compactMap { claim(charge: $0, under: [rule], rate: rate) }
             .filter { $0.amountAudCents != nil }
     }
 
     private var claimed: [ClaimedCharge] {
-        expenseBankCharges.compactMap { claim(charge: $0, under: recurringRules) }
+        let rate = learnedBankRate
+        return expenseBankCharges.compactMap { claim(charge: $0, under: recurringRules, rate: rate) }
     }
 
     private func claim(
-        charge: BankCharge, under rules: [RecurringRuleDoc]
+        charge: BankCharge, under rules: [RecurringRuleDoc], rate: Double?
     ) -> ClaimedCharge? {
         guard let rule = RecurringRules.rule(for: charge.merchant, in: rules) else {
             return nil
@@ -80,7 +85,7 @@ extension AppModel {
             )
         }
         let estimate = RecurringRules.estimateAudCents(
-            usdCents: charge.usdCents, rate: learnedBankRate
+            usdCents: charge.usdCents, rate: rate
         )
         return ClaimedCharge(
             charge: charge, rule: rule,

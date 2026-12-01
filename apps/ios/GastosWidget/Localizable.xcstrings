@@ -1,9 +1,7 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
-    "$" : {
-
-    },
+    "$" : {},
     "Abre la carga rápida de gastos." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -107,6 +105,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrí la app"
+          }
+        }
+      }
+    },
+    "widget.ended.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Gastos to see the new one"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrí Gastos para ver el nuevo"
+          }
+        }
+      }
+    },
+    "widget.ended.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The period ended"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminó el período"
           }
         }
       }
