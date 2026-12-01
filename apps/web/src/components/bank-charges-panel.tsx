@@ -7,8 +7,9 @@
 // each one belongs to and the user confirms. Matching itself lives in
 // lib/bank-match.ts — this file only renders it and writes the confirmed pair.
 //
-// Suggestions are matched against the expenses of the period the page is
-// showing, which is where a charge that arrived in the last day or two lands.
+// Suggestions are matched against the expenses the page hands in: the period
+// on screen plus the 45-day window the rate is learned from, so a charge from
+// the last days of a period keeps its suggestion when the next one starts.
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";

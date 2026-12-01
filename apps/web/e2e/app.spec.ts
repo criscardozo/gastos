@@ -3011,7 +3011,7 @@ test("a recurring rule files the charge it recognises, and it can be taken back"
   await expect(page.getByText("1 cargo del banco sin asignar")).toBeVisible();
 });
 
-test("restoring a charge filed OUTSIDE the range on screen does not count it twice", async ({
+test("a charge filed OUTSIDE the range on screen is not offered back as discarded", async ({
   page,
   request,
 }) => {
@@ -3087,29 +3087,25 @@ test("restoring a charge filed OUTSIDE the range on screen does not count it twi
   const lastMonth = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
   await page.getByLabel("Período", { exact: true }).selectOption(`month:${lastMonth}`);
 
-  // The filed charge is offered back, because nothing on screen says it was
-  // filed. That offer is the premise of this test, not the bug: which list it
-  // sits in is cosmetic. What Restaurar does to the ledger is not.
-  await page.getByRole("button", { name: "1 descartado" }).click();
-  await page.getByRole("button", { name: /^Restaurar US\$ 12.40$/ }).click();
+  // Since 2026-12-02 the panel also sees the last 45 days (WEB-6), so the
+  // expense this charge became is found even with last month on screen, and
+  // the charge is not offered back as discarded at all — which is what made
+  // Restaurar dangerous here. The range is checked first, so "no discarded
+  // button" cannot pass on a screen that had not switched yet; with nothing
+  // pending and nothing to offer back, the panel does not draw at all.
+  await expect(page.getByLabel("Período", { exact: true })).toHaveValue(`month:${lastMonth}`);
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("button", { name: "1 descartado" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Restaurar US\$ 12.40$/ })).toHaveCount(0);
 
-  await expect
-    .poll(async () => {
-      const [c, e] = await Promise.all([
-        request.get(`${REST}/households/${householdId}/bankCharges/gmail-away1`, {
-          headers: admin,
-        }),
-        request.get(`${REST}/households/${householdId}/expenses/auto_gmail-away1`, {
-          headers: admin,
-        }),
-      ]);
-      const doc = (await c.json()) as { fields?: { dismissedAt?: unknown } };
-      return [
-        doc.fields?.dismissedAt === undefined ? "pending" : "dismissed",
-        e.status() === 404 ? "no-expense" : "expense-still-there",
-      ].join("/");
-    })
-    .toBe("pending/no-expense");
+  // And nothing moved in the ledger: the charge stays filed, its expense stays.
+  const [c, e] = await Promise.all([
+    request.get(`${REST}/households/${householdId}/bankCharges/gmail-away1`, { headers: admin }),
+    request.get(`${REST}/households/${householdId}/expenses/auto_gmail-away1`, { headers: admin }),
+  ]);
+  const doc = (await c.json()) as { fields?: { dismissedAt?: unknown } };
+  expect(doc.fields?.dismissedAt).toBeDefined();
+  expect(e.status()).toBe(200);
 });
 
 /**
