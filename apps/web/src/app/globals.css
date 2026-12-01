@@ -280,6 +280,40 @@ body {
   }
 }
 
+/* Native <select>s, drawn as the app's fields.
+ *
+ * The UA's own arrow and bevel sat next to fields with the app's border,
+ * radius and font, and read as a different app. They stay native — the OS
+ * picker is the accessible one, on a phone above all — and lose only their
+ * chrome: the chevron is two gradient strokes rather than an SVG URL so it
+ * can take the tertiary-ink token and follow the theme. Each visible select
+ * reserves the room on its right (`pr-8`/`pr-9`); the invisible ones inside
+ * the filter pills are opacity-0, so this draws nothing there. */
+@layer base {
+  select:not([multiple]) {
+    appearance: none;
+    /* Each tile is one stroke of the V: a 1.6px band across its diagonal. */
+    background-image:
+      linear-gradient(
+        45deg,
+        transparent calc(50% - 0.8px),
+        var(--ink-tertiary) calc(50% - 0.8px) calc(50% + 0.8px),
+        transparent calc(50% + 0.8px)
+      ),
+      linear-gradient(
+        135deg,
+        transparent calc(50% - 0.8px),
+        var(--ink-tertiary) calc(50% - 0.8px) calc(50% + 0.8px),
+        transparent calc(50% + 0.8px)
+      );
+    background-position:
+      right 17px center,
+      right 11px center;
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+  }
+}
+
 /* Keyboard focus, drawn in the app's own colour.
  *
  * Fields used to say `outline-none` and put nothing in its place — 22 of them

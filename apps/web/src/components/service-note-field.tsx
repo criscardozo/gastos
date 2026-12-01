@@ -96,7 +96,7 @@ export function ServiceNoteField({
             // could have typed.
             if (picked !== undefined) onNote(picked.name);
           }}
-          className={className}
+          className={`${className} pr-9`}
         >
           {/* Unselected, ALWAYS, when the note is not a service — including a
               note seeded with the merchant, which is the case this exists for.

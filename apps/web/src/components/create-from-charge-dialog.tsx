@@ -164,7 +164,7 @@ export function CreateFromChargeDialog({
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
             aria-label={t("category")}
-            className={DIALOG_FIELD}
+            className={`${DIALOG_FIELD} pr-9`}
           >
             {categories.map(([id]) => (
               <option key={id} value={id}>

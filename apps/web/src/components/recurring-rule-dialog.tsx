@@ -200,7 +200,7 @@ export function RecurringRuleDialog({
           <select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className={field}
+            className={`${field} pr-9`}
           >
             {categories.map(([id]) => (
               <option key={id} value={id}>

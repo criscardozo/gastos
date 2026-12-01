@@ -189,7 +189,7 @@ export function ServiceDialog({
             aria-label={t("interval")}
             value={interval}
             onChange={(e) => setInterval(e.target.value as ServiceInterval)}
-            className={field}
+            className={`${field} pr-9`}
           >
             {SERVICE_INTERVALS.map((value) => (
               <option key={value} value={value}>
@@ -217,7 +217,7 @@ export function ServiceDialog({
                 aria-label={t("anchorMonth")}
                 value={anchorMonth}
                 onChange={(e) => setAnchorMonth(e.target.value)}
-                className={field}
+                className={`${field} pr-9`}
               >
                 {monthNames.map((label, i) => (
                   <option key={label} value={i + 1}>

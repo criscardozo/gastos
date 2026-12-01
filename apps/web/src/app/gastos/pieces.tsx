@@ -130,7 +130,7 @@ export function ExpenseFormFields({
         value={form.categoryId}
         onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
         aria-label={t("categoryAll")}
-        className="cursor-pointer rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"
+        className="cursor-pointer rounded-[10px] border border-pill bg-bg py-2 pr-8 pl-2.5 text-[13.5px] font-semibold text-ink"
       >
         {/* Active categories, plus the one this expense is already in even
             when it is archived — editing an old expense must not move it. */}
