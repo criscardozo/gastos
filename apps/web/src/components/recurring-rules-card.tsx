@@ -28,7 +28,7 @@ import {
   type RecurringRuleInput,
 } from "@/lib/firebase/mutations";
 import type { Household, RecurringRuleDoc } from "@/lib/firebase/converters";
-import { isPending } from "@/lib/bank-charges";
+import { pendingExpenseCharges } from "@/lib/cards";
 import { claimsOfOneRule } from "@/lib/recurring";
 import { formatCents } from "@/lib/money";
 
@@ -58,8 +58,10 @@ export function RecurringRulesCard({
     adding || editing !== null ? household.id : null,
   ).services;
 
-  const pendingMerchants = charges
-    .filter(isPending)
+  // What a rule saved here may file — the same list the Gastos run and its
+  // dialog use, credit-card charges left out (review 2026-12-01, WEB-1).
+  const expenseCharges = pendingExpenseCharges(charges, household.cards);
+  const pendingMerchants = expenseCharges
     .map((c) => c.merchant)
     .filter((m) => m !== "");
 
@@ -85,9 +87,8 @@ export function RecurringRulesCard({
     if (existingId !== undefined) {
       await updateRecurringRule(fb.db, household.id, existingId, input);
     }
-    const pending = charges.filter(isPending);
     for (const claim of claimsOfOneRule(
-      pending,
+      expenseCharges,
       { id: ruleId, ...input },
       learnedRate,
     )) {

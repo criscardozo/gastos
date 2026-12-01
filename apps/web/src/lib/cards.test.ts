@@ -7,6 +7,7 @@ import {
   cardRows,
   classifyCharge,
   isValidLast4,
+  pendingExpenseCharges,
   type HouseholdCards,
 } from "./cards";
 
@@ -62,6 +63,35 @@ describe("routing", () => {
   it("shows everything in both while nothing is configured", () => {
     expect(belongsToExpenses("1234", {})).toBe(true);
     expect(belongsToCard("1234", {})).toBe(true);
+  });
+});
+
+describe("pendingExpenseCharges", () => {
+  const at = new Date("2026-12-01T00:00:00Z");
+  const charge = (id: string, cardLast4: string | null, dismissedAt: Date | null = null) => ({
+    id,
+    cardLast4,
+    dismissedAt,
+  });
+
+  it("keeps pending debit and unidentified charges, drops credit and dismissed", () => {
+    const charges = [
+      charge("debit", "1234"),
+      charge("credit", "5678"),
+      charge("unknown", null),
+      charge("stranger", "9999"),
+      charge("dismissed", "1234", at),
+    ];
+    expect(pendingExpenseCharges(charges, CARDS).map((c) => c.id)).toEqual([
+      "debit",
+      "unknown",
+      "stranger",
+    ]);
+  });
+
+  it("keeps every pending charge while no card is configured", () => {
+    const charges = [charge("a", "5678"), charge("b", null)];
+    expect(pendingExpenseCharges(charges, undefined).map((c) => c.id)).toEqual(["a", "b"]);
   });
 });
 

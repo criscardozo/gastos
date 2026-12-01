@@ -47,7 +47,6 @@ import {
 import { RecurringPrompt } from "@/components/recurring-prompt";
 import { RecurringRuleDialog } from "@/components/recurring-rule-dialog";
 import { useRecurringRules, useServices } from "@/lib/firebase/hooks";
-import { isPending } from "@/lib/bank-charges";
 import {
   addRecurringRule,
   fileRecurringExpense,
@@ -69,7 +68,7 @@ import {
   recentMonths,
 } from "@/lib/periods";
 import { buildExpensesCsv, downloadCsv } from "@/lib/export/csv";
-import { belongsToExpenses } from "@/lib/cards";
+import { pendingExpenseCharges } from "@/lib/cards";
 
 /* ── Page ──────────────────────────────────────────────────────────────── */
 
@@ -181,11 +180,13 @@ export default function ExpensesPage() {
   const { charges, loading: chargesLoading } = useBankCharges(
     household?.id ?? null,
   );
-  // The pending ones, worked out once. It was `charges.filter(isPending)`
-  // written out at each of the three places that wanted it, which is the set
-  // being decided three times — and the fourth caller is the one that decides
-  // whether the prompt is shown at all.
-  const pendingCharges = charges.filter(isPending);
+  // The pending ones that belong to Gastos, worked out once and used by every
+  // road that files: the run, the rule dialog's preview and saving a rule.
+  // It was `charges.filter(isPending)` at the dialog and a fenced copy at the
+  // run, and saving a rule took the unfenced one — booking a credit-card
+  // charge as an expense (review 2026-12-01, WEB-1). See lib/cards.ts.
+  const householdCards = household?.cards;
+  const pendingCharges = pendingExpenseCharges(charges, householdCards);
   // Every charge still in the collection — pending, or dismissed and inside
   // its window (the hook leaves the expired ones out). What an undo needs:
   // its batch updates the charge, so with the charge swept it can only fail.
@@ -200,7 +201,6 @@ export default function ExpensesPage() {
   const householdId = household?.id ?? null;
   const uid = user?.uid ?? null;
   const categoriesById = household?.categories;
-  const householdCards = household?.cards;
   useEffect(() => {
     if (chargesLoading || rulesLoading || householdId === null || uid === null) return;
     const plan = planRecurringRun(
@@ -208,7 +208,7 @@ export default function ExpensesPage() {
       // panel below. A credit-card charge belongs to a card statement: filing
       // it here booked it against the weekly budget and took it off the
       // Tarjetas inbox, depending on which client happened to be open.
-      charges.filter((c) => isPending(c) && belongsToExpenses(c.cardLast4, householdCards)),
+      pendingExpenseCharges(charges, householdCards),
       // A rule filing into an archived category would be refused by the
       // rules on every arrival; it files nothing until the category is back.
       recurringRules.filter((r) => !isArchived(categoriesById?.[r.categoryId])),

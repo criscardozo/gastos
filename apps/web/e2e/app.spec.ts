@@ -4102,3 +4102,109 @@ test("correcting a rule-filed expense keeps the bank's USD", async ({ page, requ
     })
     .toBe("1620/1240/true");
 });
+
+// The run above was fenced to the charges that belong to Gastos (review
+// 2026-10-24, A1), but SAVING a rule files what it already recognises by a
+// second road — from the Gastos dialog and from Ajustes — and that road still
+// walked every pending charge. A credit-card charge waiting in the Tarjetas
+// inbox was booked as an AUD expense against the weekly budget the moment a
+// rule matching it was saved (review 2026-12-01, WEB-1).
+test("saving a rule leaves a credit-card charge in the Tarjetas inbox", async ({
+  page,
+  request,
+}) => {
+  // A rule that matches nothing, only so the helper builds the household.
+  const householdId = await householdWithRule(page, request, "Cardsave", {
+    pattern: "zzz-nothing",
+    note: "Nada",
+    categoryId: "other",
+    amountAudCents: 100,
+  });
+  const cards = await request.patch(
+    `${REST}/households/${householdId}?updateMask.fieldPaths=cards`,
+    {
+      headers: admin,
+      data: {
+        fields: {
+          cards: {
+            mapValue: {
+              fields: {
+                "5678": {
+                  mapValue: {
+                    fields: {
+                      kind: { stringValue: "credit" },
+                      brand: { stringValue: "visa" },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  );
+  expect(cards.ok()).toBe(true);
+  const postNetflix = async (id: string, last4: string | null) => {
+    const r = await request.post(
+      `${REST}/households/${householdId}/bankCharges?documentId=${id}`,
+      {
+        headers: admin,
+        data: {
+          fields: {
+            usdCents: { integerValue: "1099" },
+            date: { stringValue: sydneyDate() },
+            merchant: { stringValue: "NETFLIX.COM" },
+            ...(last4 !== null ? { cardLast4: { stringValue: last4 } } : {}),
+            importedAt: { timestampValue: new Date().toISOString() },
+          },
+        },
+      },
+    );
+    expect(r.ok()).toBe(true);
+  };
+  await postNetflix("gmail-nf-credit", "5678");
+  await postNetflix("gmail-nf-plain", null);
+
+  const filed = async (id: string) =>
+    (
+      await request.get(`${REST}/households/${householdId}/expenses/auto_${id}`, {
+        headers: admin,
+      })
+    ).status() === 200;
+  const creditPending = async () =>
+    (
+      (await (
+        await request.get(`${REST}/households/${householdId}/bankCharges/gmail-nf-credit`, {
+          headers: admin,
+        })
+      ).json()) as { fields?: { dismissedAt?: unknown } }
+    ).fields?.dismissedAt === undefined;
+
+  // Road one: the icon on the (unidentified-card) charge in Gastos.
+  await page.getByRole("link", { name: "Gastos", exact: true }).click();
+  await page.getByRole("button", { name: /Hacerlo recurrente — Netflix/i }).click();
+  const dialog = page.getByRole("dialog", { name: "Gastos recurrentes" });
+  await dialog.getByRole("tab", { name: "Importe sugerido (AUD)" }).click();
+  await dialog.getByLabel("Importe sugerido (AUD)").fill("17,00");
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  // The control: the rule did file what belongs to Gastos...
+  await expect.poll(() => filed("gmail-nf-plain"), { timeout: 20_000 }).toBe(true);
+  // ...and left the credit card's charge where it was.
+  expect(await filed("gmail-nf-credit")).toBe(false);
+  expect(await creditPending()).toBe(true);
+
+  // Road two: editing the rule in Ajustes, with a fresh charge to file. The
+  // dialog's preview waits for that charge to be on the client, and counts
+  // only what the rule could file — one, not the card's as well.
+  await page.getByRole("link", { name: "Ajustes" }).click();
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  await postNetflix("gmail-nf-plain2", null);
+  await page.getByRole("button", { name: /NETFLIX\.COM/ }).click();
+  const edit = page.getByRole("dialog", { name: "Gastos recurrentes" });
+  await expect(edit.getByText(/Coincide con \d+ cargo/)).toBeVisible();
+  await edit.getByRole("button", { name: "Guardar" }).click();
+  await expect.poll(() => filed("gmail-nf-plain2"), { timeout: 20_000 }).toBe(true);
+  expect(await filed("gmail-nf-credit")).toBe(false);
+  expect(await creditPending()).toBe(true);
+});
