@@ -529,8 +529,11 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Category breakdown + trend */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_1.35fr]">
+      {/* Category breakdown + trend.
+          The breakdown is as tall as its rows (items-start); only the trend
+          stretches, because its bars are drawn to fill the height they get.
+          Stretched to match, three categories left a card of white. */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_1.35fr] lg:items-start">
         <div className="flex flex-col gap-1 rounded-[18px] border border-line bg-surface px-5 py-5 lg:px-6">
           <span className="mb-2 text-[13px] font-semibold text-ink-2">
             {t("dashboard.byCategory")}
@@ -603,7 +606,7 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        <div className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-surface px-5 py-5 lg:px-6">
+        <div className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-surface px-5 py-5 lg:self-stretch lg:px-6">
           <div className="flex items-baseline justify-between">
             <span className="text-[13px] font-semibold text-ink-2">
               {t("dashboard.trend")}
