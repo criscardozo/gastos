@@ -12,7 +12,7 @@ terminarla. Una sección que dice **PENDIENTE** todavía no se revisó.
 | 1. UI web | hecha |
 | 2. UI iOS | hecha |
 | 3. Bugs y mejoras de iOS (código) | PENDIENTE — revisión en curso |
-| 4. Bugs y mejoras de web (código) | PENDIENTE — revisión en curso |
+| 4. Bugs y mejoras de web (código) | hecha |
 | 5. Reglas, ingesta, scripts y CI | hecha |
 | 6. Orden sugerido | PENDIENTE |
 
@@ -159,6 +159,70 @@ Igual que W-UI-2: `$ 431989.84 ARS`. Se arregla en los dos lados a la vez.
 
 No se miró: los tamaños de texto de accesibilidad (Dynamic Type) en las
 pantallas nuevas, la hoja de "Nuevo gasto", el widget ni el reloj.
+
+## 4. Bugs y mejoras de web (código)
+
+Detalle completo, en inglés, con archivo y línea:
+[`revision-2026-12-01-web.md`](revision-2026-12-01-web.md). Lo revisó un agente
+leyendo el código, sin navegador. Yo reproduje WEB-4; el resto está
+**reportado, no verificado por mí**.
+
+### Importancia media
+
+**WEB-1 · Guardar una regla recurrente carga como gasto cargos de la tarjeta de
+crédito.** Al guardar una regla desde Gastos o desde Ajustes, se cargan todos
+los cargos pendientes que coinciden, incluidos los de la tarjeta de crédito.
+Ese cargo descuenta del presupuesto del período y desaparece de la bandeja de
+Tarjetas. El arreglo de la revisión de octubre (A1) cubrió solo la corrida
+automática; iOS filtra en los dos caminos (`gastos/page.tsx:185,868`,
+`recurring-rules-card.tsx:88`).
+
+**WEB-2 · Un gasto puede quedar fechado un día antes.** En la fila de alta de
+Gastos, la primera tecla guarda la fecha de hoy en el formulario. Si la pestaña
+queda abierta hasta el otro día, los gastos nuevos se cargan con la fecha
+vieja, a veces en el período anterior.
+
+**WEB-3 · Una lectura que falla se muestra como "no hay nada".** Solo Gastos
+distingue "falló" de "vacío". En Inicio, una lectura fallida muestra todo el
+presupuesto sin gastar. En Tarjetas muestra "Abrir el primer resumen", y ese
+botón crea un resumen nuevo. Servicios y la corrida de reglas también tratan el
+fallo como ausencia de datos.
+
+**WEB-4 · El campo de fecha nuevo (v1.15.3, de hoy) falla al corregir.**
+Reproducido:
+- Corregir un dígito del medio reacomoda toda la fecha: insertar un "1" en
+  `30/12/2026` da `31/01/2202`.
+- No se puede escribir el día o el mes con un solo dígito: `3/1/2027` queda
+  `31/20/27`. Hay que escribir `03/01/2027`.
+- Borrar una barra del medio no hace nada.
+- El texto de ayuda dice "DD/MM/AAAA" también con la app en inglés.
+
+Escribir la fecha completa de corrido y usar el calendario sí funcionan.
+Propuesta: tres segmentos (día, mes, año) en vez de una máscara sobre el texto
+completo, o aceptar el texto libre y validar al salir del campo. Va primero en
+la lista porque es de uso diario.
+
+**WEB-5 · La corrida de reglas puede arrancar antes de tener la tasa.** Si la
+tasa aprendida todavía no cargó, pide a mano importes que podría haber
+estimado.
+
+### Importancia baja
+
+- **WEB-6 · Los cargos de los últimos días de un período se quedan sin
+  sugerencia** cuando arranca el siguiente. iOS tiene el mismo hueco. La web ya
+  carga los 45 días de gastos que lo resolverían.
+- **WEB-7 · Si falla la exportación a PDF, no se muestra nada.**
+- **WEB-8 · Un rango personalizado con "Desde" posterior a "Hasta"** dice "No
+  hay gastos en este rango" en vez de avisar que el rango está al revés.
+
+### Revisado y sin problemas
+
+La ventana de 45 días de la tasa, el código que empareja un cargo con un gasto,
+los ciclos de Datos y los pines de seguridad de `pnpm-workspace.yaml`.
+
+No se revisó, o solo por arriba: categorías, la bandeja de tarjetas y varios
+diálogos, el onboarding, la mayor parte de Ajustes y los renderizadores de
+exportación.
 
 ## 5. Reglas, ingesta, scripts y CI
 
