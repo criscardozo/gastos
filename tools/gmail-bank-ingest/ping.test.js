@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { REQUEST_WINDOW_MS, isRequestFresh } from "./ping.js";
+import {
+  MAX_MESSAGE_AGE_MS,
+  PING_THROTTLE_MS,
+  REQUEST_WINDOW_MS,
+  isRequestFresh,
+  isThrottled,
+  isTooOldToFile,
+} from "./ping.js";
 
 /**
  * The gate on the manual trigger. Everything about the button's safety comes
@@ -35,5 +42,35 @@ describe("isRequestFresh", () => {
     // is wrong — and treating it as fresh would hold the window open forever.
     expect(isRequestFresh(new Date(now.getTime() + 1000), now)).toBe(false);
     expect(isRequestFresh(new Date("2030-01-01T00:00:00Z"), now)).toBe(false);
+  });
+});
+
+describe("isThrottled", () => {
+  it("lets the first ping through", () => {
+    expect(isThrottled(null, 1_000_000)).toBe(false);
+    expect(isThrottled(NaN, 1_000_000)).toBe(false);
+  });
+  it("holds pings inside the window, and lets the next one out after it", () => {
+    const last = 1_000_000;
+    expect(isThrottled(last, last + 1)).toBe(true);
+    expect(isThrottled(last, last + PING_THROTTLE_MS - 1)).toBe(true);
+    expect(isThrottled(last, last + PING_THROTTLE_MS)).toBe(false);
+  });
+  it("does not trust a last ping in the future", () => {
+    expect(isThrottled(2_000_000, 1_000_000)).toBe(false);
+  });
+});
+
+describe("isTooOldToFile", () => {
+  const now = new Date("2026-12-02T10:00:00Z");
+  it("files anything younger than the apps keep a resolved charge", () => {
+    expect(isTooOldToFile(new Date(now.getTime() - 3600_000), now)).toBe(false);
+    expect(isTooOldToFile(new Date(now.getTime() - MAX_MESSAGE_AGE_MS), now)).toBe(false);
+  });
+  it("skips what the 48-hour sweep may already have deleted", () => {
+    expect(isTooOldToFile(new Date(now.getTime() - MAX_MESSAGE_AGE_MS - 1), now)).toBe(true);
+    expect(isTooOldToFile(new Date("2026-11-27T10:00:00Z"), now)).toBe(true);
+    // And it stays under that sweep, which is the whole point.
+    expect(MAX_MESSAGE_AGE_MS).toBeLessThan(48 * 3600 * 1000);
   });
 });

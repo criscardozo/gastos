@@ -183,6 +183,20 @@ function bankChargeId(date, usdCents, cardLast4) {
   return "bbva-" + date + "-" + String(usdCents) + "-" + (cardLast4 === null ? "none" : cardLast4);
 }
 
+/**
+ * The ids the same charge would have on the day before and the day after —
+ * see the "neighbours" group in shared/bank-charge-id-vectors.json, which the
+ * iOS notification path runs too.
+ */
+function neighbourChargeIds(date, usdCents, cardLast4) {
+  var parts = date.split("-");
+  var base = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return [-1, 1].map(function (offset) {
+    var day = new Date(base + offset * 86400000).toISOString().slice(0, 10);
+    return bankChargeId(day, usdCents, cardLast4);
+  });
+}
+
 /** The charge in one notification, or null for anything else. */
 function parseBankNotification(html, timeZone) {
   var result = classifyBankNotification(html, timeZone);
@@ -197,5 +211,6 @@ if (typeof module !== "undefined" && module.exports) {
     parseBankNotification: parseBankNotification,
     classifyBankNotification: classifyBankNotification,
     bankChargeId: bankChargeId,
+    neighbourChargeIds: neighbourChargeIds,
   };
 }

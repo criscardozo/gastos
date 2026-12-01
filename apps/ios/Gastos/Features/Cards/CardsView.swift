@@ -506,6 +506,12 @@ final class CardsStore {
             self.loading = false
             if wasEmpty { self.restartCharges() }
         }
+        // Coming back to the tab: `stop()` removed the charge listener but kept
+        // the statements, so the snapshot above no longer finds them empty and
+        // never re-attached it. The list then sat on stale charges with nothing
+        // listening — a verified tick written but never shown, a filed charge
+        // that never appeared. Re-attach for the statement already on screen.
+        if !statements.isEmpty { restartCharges() }
     }
 
     func stop() {

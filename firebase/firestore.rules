@@ -491,12 +491,14 @@ service cloud.firestore {
 
       // ------------------------ bankCharges ------------------------
 
-      // A charge the bank reported by email, waiting to be matched to an
-      // expense. The ingestion writes these with a service account (an IAM
-      // principal, so rules do not apply to it); from a client they are
+      // A charge the bank reported, waiting to be matched to an expense. Two
+      // writers: the email ingestion, with a service account (an IAM
+      // principal, so rules do not apply to it), and since 2026-10-26 a
+      // member filing the BBVA app's notification (the create branch below,
+      // which checks the shape and the id). After that, from a client it is
       // READ-ONLY except for the delete that retires one and three stamps
-      // (`dismissedAt`, `ruleUndoneAt`, `assignedAt`). No client create: nobody should be able to invent a bank
-      // charge, and nothing the bank said about it may ever change.
+      // (`dismissedAt`, `ruleUndoneAt`, `assignedAt`): nothing the bank said
+      // about it may ever change.
       //
       // `dismissedAt` is the one exception, and it is kept as narrow as the
       // rules language allows: the ONLY key the diff may touch, and only ever
@@ -541,7 +543,9 @@ service cloud.firestore {
         // again as pending. So the match leaves it in place, dismissed (the
         // sweep takes it after 48 hours, and a client that predates this field
         // reads it as discarded), and assignedAt says it is not one to offer
-        // back. All on the server's clock; nothing else.
+        // back. All on the server's clock; nothing else. Taking BOTH stamps
+        // away together is allowed on purpose: that is the verification being
+        // taken back, and the charge goes back to pending (2026-12-01).
         allow update: if isMember(householdId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissedAt', 'ruleUndoneAt', 'assignedAt'])
           && (!('dismissedAt' in request.resource.data)

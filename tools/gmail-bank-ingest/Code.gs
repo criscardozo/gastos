@@ -12,18 +12,22 @@
  *      in Script Properties — per MESSAGE, because Gmail groups these into one
  *      thread by subject, so a thread label would hide every later charge).
  *   3. Parse each one (parse.js) and create
- *      households/{id}/bankCharges/{gmailMessageId}.
+ *      households/{id}/bankCharges/bbva-<date>-<usdCents>-<card> — the id the
+ *      BBVA app's notification uses too, so a purchase arriving both ways is
+ *      one document (shared/bank-charge-id-vectors.json).
  *   4. Remember the message id, whether or not a charge came out of it, so a
  *      reversal or a format change is not re-parsed forever.
  *
- * The doc id IS the Gmail message id, so even a lost properties store cannot
- * produce a duplicate charge for a message that is still pending: the create
- * comes back ALREADY_EXISTS and is treated as done.
+ * A create that finds the document already there (ALREADY_EXISTS) is done:
+ * the notification filed it first, or a previous run did. Matched and
+ * discarded charges are KEPT, stamped, for 48 hours before the apps sweep
+ * them, which is what such a re-read collides with; a message older than
+ * that window is skipped (isTooOldToFile in ping.js).
  *
  * It authenticates as a SERVICE ACCOUNT (its own key, not the backup one, so it
  * can be revoked on its own). A service account is an IAM principal, so the
- * security rules do not apply to it — which is why the rules make bankCharges
- * read-only + deletable from the clients: this script is the only writer.
+ * security rules do not apply to it. Since 2026-10-26 members may file
+ * charges too (the BBVA notification path); see firestore.rules.
  *
  * Required Script Properties:
  *   PROJECT_ID      qcris-gastos-diarios
@@ -116,6 +120,12 @@ function runLocked() {
       var message = messages[t][m];
       var id = message.getId();
       if (seen.indexOf(id) !== -1) continue;
+      // See isTooOldToFile in ping.js. Remembered, so it is not re-read.
+      if (isTooOldToFile(message.getDate(), new Date())) {
+        seen.push(id);
+        skipped++;
+        continue;
+      }
 
       var result = classifyBankNotification(message.getBody(), config.timeZone);
       if (result.status === "ignored") {
@@ -136,9 +146,16 @@ function runLocked() {
       if (token === null) token = getAccessToken(config);
       // The charge's own id, not the message's: the same purchase may already
       // be there from the BBVA app's notification. See bankChargeId.
-      var written = createCharge(
-        config, token, bankChargeId(charge.date, charge.usdCents, charge.cardLast4), charge,
-      );
+      // Already filed under the day before or after (the notification dated
+      // it by when the Shortcut ran)? Then it is this one: see
+      // neighbourChargeIds.
+      var neighbours = neighbourChargeIds(charge.date, charge.usdCents, charge.cardLast4);
+      var written = chargeExists(config, token, neighbours[0]) ||
+        chargeExists(config, token, neighbours[1])
+        ? "exists"
+        : createCharge(
+            config, token, bankChargeId(charge.date, charge.usdCents, charge.cardLast4), charge,
+          );
       if (written === "created" || written === "exists") {
         seen.push(id);
         if (written === "created") imported++;
@@ -241,6 +258,16 @@ function doGet() {
 
 function handlePing() {
   var result;
+  // Before anything that costs: see isThrottled in ping.js. CacheService is
+  // free and shared by every request to this deployment.
+  var cache = CacheService.getScriptCache();
+  var now = Date.now();
+  if (isThrottled(Number(cache.get("lastPing")), now)) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: "throttled" }),
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+  cache.put("lastPing", String(now), 600);
   try {
     var config = readConfig();
     var token = getAccessToken(config);
@@ -383,6 +410,23 @@ function writeSeen(ids) {
  * Create the charge document. Returns "created", "exists" (someone already
  * filed this message — nothing to do) or an error string to retry later.
  */
+/** Whether households/{id}/bankCharges/{chargeId} exists. One read. */
+function chargeExists(config, token, chargeId) {
+  var url =
+    "https://firestore.googleapis.com/v1/projects/" +
+    encodeURIComponent(config.projectId) +
+    "/databases/(default)/documents/households/" +
+    encodeURIComponent(config.householdId) +
+    "/bankCharges/" +
+    encodeURIComponent(chargeId) +
+    "?mask.fieldPaths=usdCents";
+  var response = UrlFetchApp.fetch(url, {
+    headers: { Authorization: "Bearer " + token },
+    muteHttpExceptions: true,
+  });
+  return response.getResponseCode() === 200;
+}
+
 function createCharge(config, token, chargeId, charge) {
   var url =
     "https://firestore.googleapis.com/v1/projects/" +

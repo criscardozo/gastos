@@ -92,11 +92,23 @@ enum BankAlerts {
                 // The next one is asked for first: a run that times out must
                 // not also be the last one.
                 schedule()
+                // Completed exactly once, by whichever comes first: the run
+                // finishing, or iOS saying time is up. Cancelling the task was
+                // not enough on its own — a Firestore write the run was waiting
+                // on does not stop when its task is cancelled, so an expired
+                // run could go on without ever reporting back, and iOS hands
+                // fewer turns to an app that does that (2026-12-01 review, IOS-4).
+                let completion = Once()
                 let work = Task {
                     let ok = await refresh(firestore: firestore)
-                    task.setTaskCompleted(success: ok)
+                    if completion.claim() { task.setTaskCompleted(success: ok) }
                 }
-                task.expirationHandler = { work.cancel() }
+                task.expirationHandler = {
+                    work.cancel()
+                    MainActor.assumeIsolated {
+                        if completion.claim() { task.setTaskCompleted(success: false) }
+                    }
+                }
             }
         }
     }
@@ -427,5 +439,15 @@ final class NotificationRouter: NSObject, @preconcurrency UNUserNotificationCent
         default: break
         }
         completionHandler()
+    }
+}
+
+/// True for the first caller only: one background task, completed once.
+@MainActor
+private final class Once {
+    private var done = false
+    func claim() -> Bool {
+        defer { done = true }
+        return !done
     }
 }

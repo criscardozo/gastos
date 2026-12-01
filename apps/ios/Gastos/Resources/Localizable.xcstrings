@@ -3886,23 +3886,6 @@
         }
       }
     },
-    "settings.log": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Record"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registro"
-          }
-        }
-      }
-    },
     "settings.openWeb": {
       "extractionState": "stale",
       "localizations": {
@@ -4256,23 +4239,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Última revisión: %@"
-          }
-        }
-      }
-    },
-    "settings.log.open": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Past periods"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Períodos anteriores"
           }
         }
       }
@@ -4885,6 +4851,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todavía no hay períodos anteriores."
+          }
+        }
+      }
+    },
+    "summary.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más"
+          }
+        }
+      }
+    },
+    "summary.servicesLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This month's services"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servicios del mes"
           }
         }
       }
@@ -5987,6 +5987,23 @@
         }
       }
     },
+    "cardsInbox.pickCard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the card"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegí la tarjeta"
+          }
+        }
+      }
+    },
     "a11y.previousPeriod": {
       "extractionState": "manual",
       "localizations": {
@@ -6429,6 +6446,23 @@
         }
       }
     },
+    "paymentRuns.ignoredNotAPurchase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved: not a purchase"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se cargó: no es una compra"
+          }
+        }
+      }
+    },
     "bankCharge.saved": {
       "extractionState": "manual",
       "localizations": {
@@ -6544,6 +6578,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gastos: es plata que entró (una transferencia recibida), no un gasto. No se cargó."
+          }
+        }
+      }
+    },
+    "bankCharge.notAPurchase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos: that notification is not a purchase (no shop and no card). Not saved."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos: la notificación no es una compra (no trae comercio ni tarjeta). No se cargó."
           }
         }
       }

@@ -82,4 +82,31 @@ enum BankChargeInbox {
         }
         return result
     }
+
+    /// The charge a verification came from, so taking the verification back
+    /// can put that charge back in the pending list.
+    ///
+    /// An expense does not record which charge verified it — only the USD it
+    /// carries. So: an assigned charge with exactly that USD, dated within a
+    /// few days of the expense (the two dates are the bank's and the person's,
+    /// and they drift), the nearest one when there are several. Without this a
+    /// wrong match, auto or by hand, cost the charge for good: undoing it wrote
+    /// only the expense, and the charge sat assigned and invisible until the
+    /// sweep deleted it (2026-12-01 review, IOS-2).
+    static let reopenWindowDays = 3
+
+    static func chargeToReopen(
+        _ charges: [BankCharge], usdCents: Int, expenseDate: CalendarDate
+    ) -> BankCharge? {
+        charges
+            .compactMap { charge -> (BankCharge, Int)? in
+                guard charge.assignedAt != nil, charge.usdCents == usdCents,
+                      let date = CalendarDate(charge.date)
+                else { return nil }
+                let distance = abs(PeriodLogic.daysBetween(expenseDate, date))
+                return distance <= reopenWindowDays ? (charge, distance) : nil
+            }
+            .min { $0.1 < $1.1 }?
+            .0
+    }
 }

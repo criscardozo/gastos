@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   bankChargeId,
+  neighbourChargeIds,
   bankEmailText,
   classifyBankNotification,
   householdDate,
@@ -219,6 +220,23 @@ describe("bankChargeId (shared/bank-charge-id-vectors.json)", () => {
     const wrong = vectors.cases
       .map((c) => [c.name, bankChargeId(c.date, c.usdCents, c.cardLast4), c.expected])
       .filter(([, got, expected]) => got !== expected);
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe("neighbourChargeIds (shared/bank-charge-id-vectors.json)", () => {
+  const vectors = JSON.parse(
+    readFileSync(
+      fileURLToPath(new URL("../../shared/bank-charge-id-vectors.json", import.meta.url)),
+      "utf-8",
+    ),
+  );
+
+  it("runs every case, and there are cases to run", () => {
+    expect(vectors.neighbours.cases.length).toBeGreaterThan(2);
+    const wrong = vectors.neighbours.cases
+      .map((c) => [c.name, neighbourChargeIds(c.date, c.usdCents, c.cardLast4), c.expected])
+      .filter(([, got, expected]) => JSON.stringify(got) !== JSON.stringify(expected));
     expect(wrong).toEqual([]);
   });
 });

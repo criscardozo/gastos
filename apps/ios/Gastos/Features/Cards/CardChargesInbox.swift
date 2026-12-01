@@ -162,7 +162,12 @@ struct CardChargesInbox: View {
                         guard let brand else { return }
                         model.importBankChargeAsCardCharge(charge, brand: brand)
                     } label: {
-                        Text(l10n.t("cardsInbox.add"))
+                        // With no card chosen yet it says what is missing
+                        // instead of a grey "Agregar" that read as broken
+                        // (2026-12-01 review, I-UI-5). Still two taps, not
+                        // one: adding moves the charge out of the bank's list
+                        // for good, so a stray tap on a card mark must not do it.
+                        Text(l10n.t(brand == nil ? "cardsInbox.pickCard" : "cardsInbox.add"))
                             .appFont(12.5, .bold)
                             .lineLimit(1)
                             .fixedSize()

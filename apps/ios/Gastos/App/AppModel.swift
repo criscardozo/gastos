@@ -1123,6 +1123,7 @@ final class AppModel {
         dropEstimate: Bool = false
     ) {
         guard let householdId = attachedHouseholdId else { return }
+        if clearVerification { reopenChargeBehind(expenseId: id) }
         firestore.updateExpense(
             householdId: householdId,
             expenseId: id,
@@ -1141,11 +1142,28 @@ final class AppModel {
     /// `amountCents` is still the only figure any total reads.
     func setExpenseVerification(id: String, usdCents: Int?) {
         guard let householdId = attachedHouseholdId else { return }
+        // Cleared, or changed to another figure: either way the charge that
+        // verified it no longer does, so it goes back to the pending list.
+        reopenChargeBehind(expenseId: id)
         firestore.setExpenseVerification(
             householdId: householdId,
             expenseId: id,
             usdCents: usdCents
         )
+    }
+
+    /// The bank charge that verified this expense, back to pending — read
+    /// BEFORE the expense loses its USD, which is the only link between them.
+    /// See BankChargeInbox.chargeToReopen.
+    private func reopenChargeBehind(expenseId: String) {
+        guard let householdId = attachedHouseholdId,
+              let expense = (currentExpenses + viewedExpenses)
+                  .map(\.expense).first(where: { $0.id == expenseId }),
+              let usd = expense.usdCents,
+              let date = CalendarDate(expense.date),
+              let charge = BankChargeInbox.chargeToReopen(bankCharges, usdCents: usd, expenseDate: date)
+        else { return }
+        firestore.reopenBankCharge(householdId: householdId, chargeId: charge.id)
     }
 
     func deleteExpense(id: String) {

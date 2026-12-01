@@ -57,7 +57,6 @@ struct SettingsView: View {
 
                 defaultBudgetSection
                 currentPeriodSection
-                logSection
                 preferencesSection
                 categoriesSection
                 recurringSection
@@ -440,25 +439,6 @@ struct SettingsView: View {
                     .padding(.horizontal, 4)
                     .padding(.bottom, 10)
             }
-        }
-    }
-
-    // MARK: Log of past periods
-
-    /// One row into the list: it grows by a line every period and nothing in
-    /// it can be changed from here.
-    @ViewBuilder
-    private var logSection: some View {
-        let past = model.pastPeriods
-        if !past.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel(text: l10n.t("settings.log"))
-                    .padding(.horizontal, 4)
-                listLink(title: l10n.t("settings.log.open"), count: past.count) {
-                    PastPeriodsView()
-                }
-            }
-            .padding(.bottom, 10)
         }
     }
 

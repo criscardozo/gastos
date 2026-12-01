@@ -110,10 +110,15 @@ struct LogPaymentIntent: AppIntent {
         let today = PeriodLogic.todayInTimezone(Date(), household.timeZone)
         let note = WalletPayment.note(forMerchant: merchant ?? "")
         // No history is not a reason to lose the payment: it goes in "other".
+        // From the device's cache: it only picks a category from how this
+        // merchant was filed before, and reading the whole lookback from the
+        // server on every Wallet tap was the costliest read a purchase made
+        // (2026-12-01 review, IOS-3).
         let history = (try? await firestore.fetchExpenses(
             householdId: householdId,
             startDate: PeriodLogic.addDays(today, -Self.lookbackDays).raw,
-            endDate: today.raw
+            endDate: today.raw,
+            source: .cache
         )) ?? []
         let categoryId: String
         switch WalletPayment.categoryId(forNote: note, expenses: history, categories: household.categories) {

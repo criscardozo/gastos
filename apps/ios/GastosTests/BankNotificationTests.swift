@@ -50,6 +50,22 @@ final class BankNotificationTests: XCTestCase {
         )
     }
 
+    func testFilesOnlyWhatLooksLikeAPurchase() {
+        // Shapes nobody has seen from BBVA yet, which is the point: anything
+        // without a shop or a card is not filed, whatever its verb.
+        for text in [
+            "Enviaste una transferencia de USD 50,00 a JUAN PEREZ",
+            "Te devolvimos USD 12,30 de una compra",
+            "Rechazamos una compra por USD 99,00",
+        ] {
+            XCTAssertEqual(BankNotification.parse(text), .failure(.notAPurchase(text)), text)
+        }
+        // A purchase with no card number still files: the shop is enough.
+        XCTAssertEqual(
+            charge("Por USD9,99 a OPAL, con tu tarjeta Visa")?.merchant, "OPAL"
+        )
+    }
+
     func testRefusesWhatIsNotACharge() {
         XCTAssertEqual(
             BankNotification.parse("Tu resumen ya está disponible"),
@@ -82,6 +98,34 @@ final class BankNotificationTests: XCTestCase {
         for c in vectors.cases {
             XCTAssertEqual(
                 BankNotification.chargeId(date: c.date, usdCents: c.usdCents, cardLast4: c.cardLast4),
+                c.expected, c.name
+            )
+        }
+    }
+
+    func testTheNeighbouringIdsMatchTheSharedVectors() throws {
+        struct Vectors: Decodable {
+            struct Group: Decodable {
+                struct Case: Decodable {
+                    let name: String
+                    let date: String
+                    let usdCents: Int
+                    let cardLast4: String?
+                    let expected: [String]
+                }
+                let cases: [Case]
+            }
+            let neighbours: Group
+        }
+        let url = try XCTUnwrap(
+            Bundle(for: BankNotificationTests.self)
+                .url(forResource: "bank-charge-id-vectors", withExtension: "json")
+        )
+        let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+        XCTAssertGreaterThan(vectors.neighbours.cases.count, 2)
+        for c in vectors.neighbours.cases {
+            XCTAssertEqual(
+                BankNotification.neighbourChargeIds(date: c.date, usdCents: c.usdCents, cardLast4: c.cardLast4),
                 c.expected, c.name
             )
         }

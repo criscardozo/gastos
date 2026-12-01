@@ -275,6 +275,18 @@ final class FirestoreService {
         try await batch.commit()
     }
 
+    /// Put an assigned charge back in the pending list: the verification it
+    /// made was taken back. Both stamps go, so it is offered again — the rules
+    /// accept exactly this (affected keys within the stamps, none required).
+    func reopenBankCharge(householdId: String, chargeId: String) {
+        db.collection("households").document(householdId)
+            .collection("bankCharges").document(chargeId)
+            .updateData(
+                ["assignedAt": FieldValue.delete(), "dismissedAt": FieldValue.delete()],
+                completion: reportingCompletion()
+            )
+    }
+
     /// Discard a charge as not ours. This does NOT delete: the charge leaves the
     /// pending list but stays recoverable for 48 hours, because dismissing is
     /// one press and there is no other way back — the ingestion's memory of
@@ -945,29 +957,22 @@ final class FirestoreService {
         householdId: String, chargeId: String, charge: BankNotification.Charge,
         date: String, timeout: Duration
     ) async throws -> BankChargeFiling {
-        let document = db.collection("households").document(householdId)
-            .collection("bankCharges").document(chargeId)
-        // Bounded: with the app in the background a server read can hang well
-        // past the time Shortcuts gives an action (measured in the Simulator:
-        // ~25 s for the whole run). No answer in time is not an answer — the
-        // write below goes ahead, and the rules settle a duplicate anyway.
-        // A race, not a cancellation: the SDK's read does not stop when its
-        // task is cancelled, so the timeout has to answer in its place.
-        let checked = Settled()
-        let exists: Bool = await withCheckedContinuation { continuation in
-            document.getDocument(source: .server) { snapshot, _ in
-                MainActor.assumeIsolated {
-                    guard checked.claim() else { return }
-                    continuation.resume(returning: snapshot?.exists ?? false)
-                }
-            }
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(4))
-                guard checked.claim() else { return }
-                continuation.resume(returning: false)
-            }
-        }
-        if exists { return .alreadyThere }
+        let charges = db.collection("households").document(householdId)
+            .collection("bankCharges")
+        let document = charges.document(chargeId)
+        // The same purchase may already be in under the day before or after,
+        // filed by the email: see BankNotification.neighbourChargeIds. All
+        // three reads at once, so the 4-second bound is paid once, not three
+        // times, inside the time Shortcuts gives the action.
+        let ids = BankNotification.neighbourChargeIds(
+            date: date, usdCents: charge.usdCents, cardLast4: charge.cardLast4
+        )
+        async let here = Self.existsOnServer(document)
+        async let before = ids.count == 2 ? Self.existsOnServer(charges.document(ids[0])) : false
+        async let after = ids.count == 2 ? Self.existsOnServer(charges.document(ids[1])) : false
+        let (isHere, isBefore, isAfter) = await (here, before, after)
+        let found = isHere || isBefore || isAfter
+        if found { return .alreadyThere }
         var data: [String: Any] = [
             "usdCents": charge.usdCents,
             "date": date,
@@ -997,6 +1002,30 @@ final class FirestoreService {
                 try? await Task.sleep(for: timeout)
                 guard settled.claim() else { return }
                 continuation.resume(returning: .savedOffline)
+            }
+        }
+    }
+
+    /// Whether a document is on the server, read within 4 seconds; no answer
+    /// in time counts as no. Bounded because with the app in the background a
+    /// server read can hang well past the time Shortcuts gives an action
+    /// (measured in the Simulator: ~25 s for the whole run), and the write that
+    /// follows goes ahead anyway — the rules settle a duplicate. A race, not a
+    /// cancellation: the SDK's read does not stop when its task is cancelled.
+    @MainActor
+    private static func existsOnServer(_ document: DocumentReference) async -> Bool {
+        let checked = Settled()
+        return await withCheckedContinuation { continuation in
+            document.getDocument(source: .server) { snapshot, _ in
+                MainActor.assumeIsolated {
+                    guard checked.claim() else { return }
+                    continuation.resume(returning: snapshot?.exists ?? false)
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                guard checked.claim() else { return }
+                continuation.resume(returning: false)
             }
         }
     }
@@ -1582,7 +1611,7 @@ final class FirestoreService {
     }
 
     /// Turn one of the bank's charges into a card charge: the statement gains
-    /// the line and the charge leaves the inbox. ONE batch, for the same reason
+    /// the line and the charge leaves the inbox, stamped assigned. ONE batch, for the same reason
     /// `assignBankCharge` is one.
     func importBankChargeAsCardCharge(
         householdId: String,
@@ -1609,7 +1638,14 @@ final class FirestoreService {
             "createdAt": FieldValue.serverTimestamp(),
             "updatedAt": FieldValue.serverTimestamp(),
         ], forDocument: household.collection("cardCharges").document())
-        batch.deleteDocument(household.collection("bankCharges").document(bankChargeId))
+        // Stamped, not deleted — the same reason as assignBankCharge: the
+        // bank's email for this purchase is filed under the same id, and with
+        // no document there it came back as a pending charge (2026-12-01
+        // review, IOS-6). The sweep takes it after 48 hours.
+        batch.updateData([
+            "assignedAt": FieldValue.serverTimestamp(),
+            "dismissedAt": FieldValue.serverTimestamp(),
+        ], forDocument: household.collection("bankCharges").document(bankChargeId))
         batch.commit(completion: reportingCompletion())
     }
 }

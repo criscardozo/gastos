@@ -453,9 +453,15 @@ struct SummaryView: View {
     /// sit one tap below the period instead of growing it and crowding the
     /// bar (Cristian, 1/11/2026).
     private var moreLinks: some View {
-        VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
+            // A heading of its own, and "Servicios del mes" rather than
+            // "Servicios": right under the category breakdown, whose Servicios
+            // row is a category, two rows with one name doing different things
+            // read as a duplicate (2026-12-01 review, I-UI-2).
+            SectionLabel(text: l10n.t("summary.more"))
+                .padding(.horizontal, 4)
             moreLink(.pastPeriods, title: l10n.t("summary.pastPeriods"), icon: "clock.arrow.circlepath")
-            moreLink(.services, title: l10n.t("tab.services"), icon: "calendar")
+            moreLink(.services, title: l10n.t("summary.servicesLink"), icon: "calendar")
         }
     }
 

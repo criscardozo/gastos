@@ -28,6 +28,13 @@ enum BankNotification {
         /// so it used to be filed as a charge with no shop and no card: two of
         /// them sat unassigned on 17/11/2026. Carries the text.
         case incomingMoney(String)
+        /// A USD amount with neither a shop nor a card: not a purchase. An
+        /// outgoing transfer, a refund, a declined purchase — whatever BBVA
+        /// words it as. Only the purchase shape ("a SHOP, con tu tarjeta
+        /// *1234") is filed now; refusing by a list of verbs left every
+        /// other wording to be filed as an empty charge that auto-match could
+        /// then pair with an expense (2026-12-01 review, IOS-5).
+        case notAPurchase(String)
     }
 
     static func parse(_ text: String) -> Result<Charge, Refusal> {
@@ -61,6 +68,7 @@ enum BankNotification {
         if let digits = text.range(of: #"\*\s*\d{4}"#, options: .regularExpression) {
             card = String(text[digits].filter(\.isNumber))
         }
+        if merchant.isEmpty && card == nil { return .failure(.notAPurchase(text)) }
         return .success(Charge(usdCents: cents, merchant: String(merchant.prefix(120)), cardLast4: card))
     }
 
@@ -86,5 +94,18 @@ enum BankNotification {
     /// both run, and the rules, which check it.
     static func chargeId(date: String, usdCents: Int, cardLast4: String?) -> String {
         "bbva-\(date)-\(usdCents)-\(cardLast4 ?? "none")"
+    }
+
+    /// The ids the same charge would have on the day before and the day after.
+    /// The email dates a purchase by its timestamp and this path by when the
+    /// Shortcut ran; near midnight, or with a Shortcut that ran late, the two
+    /// disagree by a day and the purchase came in twice. Filing looks for these
+    /// first. The "neighbours" group in shared/bank-charge-id-vectors.json, run
+    /// by the Gmail ingestion too.
+    static func neighbourChargeIds(date: String, usdCents: Int, cardLast4: String?) -> [String] {
+        guard let day = CalendarDate(date) else { return [] }
+        return [-1, 1].map {
+            chargeId(date: PeriodLogic.addDays(day, $0).raw, usdCents: usdCents, cardLast4: cardLast4)
+        }
     }
 }

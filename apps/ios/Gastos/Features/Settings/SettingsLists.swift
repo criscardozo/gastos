@@ -1,50 +1,11 @@
 import SwiftUI
 
-/// The two lists Settings used to print in full (Registro and Pagos desde
-/// Atajos). Both only grow, and neither is something you change, so Settings
-/// shows one row into each and the list lives here, pushed on its stack.
-
-// MARK: - Past periods
-
-struct PastPeriodsView: View {
-    @Environment(AppModel.self) private var model
-
-    private var l10n: L10n { model.l10n }
-
-    var body: some View {
-        let past = model.pastPeriods
-        ScrollView {
-            Card {
-                VStack(spacing: 0) {
-                    ForEach(Array(past.enumerated()), id: \.element.startDate) { index, period in
-                        AdaptiveRow {
-                            if let start = period.start, let end = period.end {
-                                Text(l10n.periodRangeCompact(start: start, end: end, timeZone: model.householdTimeZone))
-                                    .appFont(13.5, .semibold)
-                                    .foregroundStyle(Theme.ink)
-                            }
-                            AdaptiveGap()
-                            Text("\(l10n.t("period.\(period.period.rawValue)")) · \(MoneyFormatter.audCompact(period.amountCents, locale: l10n.locale))")
-                                .appFont(13)
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.inkSecondary)
-                        }
-                        .padding(.vertical, 12)
-                        if index < past.count - 1 {
-                            Divider().overlay(Theme.separator)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
-        }
-        .background(Theme.bg.ignoresSafeArea())
-        .navigationTitle(l10n.t("settings.log"))
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
+/// A list Settings used to print in full (the Shortcuts log). It only grows and
+/// nothing in it is something you change, so Settings shows one row into it
+/// and the list lives here, pushed on its stack. The past periods that used to
+/// live here too moved to Resumen in 1.15 (PreviousPeriodsView), where a tap
+/// opens the period; two lists of the same periods under the same name is what
+/// the 2026-12-01 review found.
 
 // MARK: - Payments from Shortcuts (diagnostic)
 
@@ -114,6 +75,7 @@ struct PaymentRunsView: View {
         case "saved": l10n.t("paymentRuns.saved")
         case "savedOffline": l10n.t("paymentRuns.savedOffline")
         case "ignored: money in": l10n.t("paymentRuns.ignoredIncoming")
+        case "ignored: not a purchase": l10n.t("paymentRuns.ignoredNotAPurchase")
         default: run.outcome
         }
         return VStack(alignment: .leading, spacing: 3) {

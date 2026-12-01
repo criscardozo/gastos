@@ -82,6 +82,8 @@ struct LogBankChargeIntent: AppIntent {
             // A dialog, not an error: nothing went wrong, the automation simply
             // fires on every BBVA notification and this one was money in.
             return (IntentDialog(stringLiteral: l10n.t("bankCharge.incoming")), "ignored: money in")
+        case .failure(.notAPurchase):
+            return (IntentDialog(stringLiteral: l10n.t("bankCharge.notAPurchase")), "ignored: not a purchase")
         }
         // The notification arrives as the purchase is made: today, in the
         // household's timezone, is its date — the same date the email's

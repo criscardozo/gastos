@@ -1,9 +1,78 @@
 {
   "_comment": "The id of a bank charge, the same whichever way it arrived. Two sources file the bank's USD charges: the Gmail ingestion (tools/gmail-bank-ingest, JavaScript) and the BBVA app's notification through the Shortcuts action \"Cargo del banco\" (iOS, Swift). One purchase can arrive by both, so the id is built from what both know — the household-timezone date, the USD cents and the card's last four digits — and the second to arrive finds the document already there: deduplication without a query. The cost, accepted by Cristian on 2026-10-26: two identical purchases on one day with the same card become one charge. A charge with no card digits says `none`. The Firestore rules check a client-created charge's id against this same shape.",
   "cases": [
-    { "name": "the real case: Aldi on the debit card", "date": "2026-10-26", "usdCents": 724, "cardLast4": "2024", "expected": "bbva-2026-10-26-724-2024" },
-    { "name": "the credit card", "date": "2026-10-24", "usdCents": 23559, "cardLast4": "6576", "expected": "bbva-2026-10-24-23559-6576" },
-    { "name": "a card the email did not name", "date": "2026-08-01", "usdCents": 6390, "cardLast4": null, "expected": "bbva-2026-08-01-6390-none" },
-    { "name": "thousands, no separators in the id", "date": "2026-12-31", "usdCents": 123456, "cardLast4": "2024", "expected": "bbva-2026-12-31-123456-2024" }
-  ]
+    {
+      "name": "the real case: Aldi on the debit card",
+      "date": "2026-10-26",
+      "usdCents": 724,
+      "cardLast4": "2024",
+      "expected": "bbva-2026-10-26-724-2024"
+    },
+    {
+      "name": "the credit card",
+      "date": "2026-10-24",
+      "usdCents": 23559,
+      "cardLast4": "6576",
+      "expected": "bbva-2026-10-24-23559-6576"
+    },
+    {
+      "name": "a card the email did not name",
+      "date": "2026-08-01",
+      "usdCents": 6390,
+      "cardLast4": null,
+      "expected": "bbva-2026-08-01-6390-none"
+    },
+    {
+      "name": "thousands, no separators in the id",
+      "date": "2026-12-31",
+      "usdCents": 123456,
+      "cardLast4": "2024",
+      "expected": "bbva-2026-12-31-123456-2024"
+    }
+  ],
+  "neighbours": {
+    "_comment": "The ids a charge may already be filed under on the day before or after. The email dates a purchase by the email's timestamp, the notification by the moment the Shortcut ran; near midnight, or with a Shortcut that ran late, the two disagree by a day and build different ids, so one purchase came in twice (2026-12-01 review, INF-3). Before creating, each source looks for the same amount and card on the neighbouring days and treats a hit as already filed. Same cost as the id itself: two identical purchases with one card on consecutive days near midnight become one.",
+    "cases": [
+      {
+        "name": "an ordinary day",
+        "date": "2026-10-26",
+        "usdCents": 724,
+        "cardLast4": "2024",
+        "expected": [
+          "bbva-2026-10-25-724-2024",
+          "bbva-2026-10-27-724-2024"
+        ]
+      },
+      {
+        "name": "across a month and a year",
+        "date": "2026-12-31",
+        "usdCents": 1057,
+        "cardLast4": null,
+        "expected": [
+          "bbva-2026-12-30-1057-none",
+          "bbva-2027-01-01-1057-none"
+        ]
+      },
+      {
+        "name": "a leap day",
+        "date": "2028-02-29",
+        "usdCents": 500,
+        "cardLast4": "6576",
+        "expected": [
+          "bbva-2028-02-28-500-6576",
+          "bbva-2028-03-01-500-6576"
+        ]
+      },
+      {
+        "name": "Sydney's DST change is not a calendar problem",
+        "date": "2026-10-04",
+        "usdCents": 999,
+        "cardLast4": "2024",
+        "expected": [
+          "bbva-2026-10-03-999-2024",
+          "bbva-2026-10-05-999-2024"
+        ]
+      }
+    ]
+  }
 }

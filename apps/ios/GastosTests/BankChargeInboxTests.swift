@@ -140,4 +140,41 @@ final class BankChargeInboxTests: XCTestCase {
             "typed, not filed"
         )
     }
+
+    // MARK: Reopening the charge behind a verification
+
+    private func assigned(_ id: String, usd: Int, date: String) -> BankCharge {
+        var c = BankCharge(
+            docId: id, usdCents: usd, date: date, merchant: "COLES 0831",
+            cardLast4: "2024", dismissedAt: ago(1)
+        )
+        c.assignedAt = ago(1)
+        return c
+    }
+
+    func testReopensTheAssignedChargeWithThatUsdNearestTheExpense() throws {
+        let day = try XCTUnwrap(CalendarDate("2026-12-01"))
+        let charges = [
+            assigned("far", usd: 2609, date: "2026-11-27"),   // 4 days: outside
+            assigned("near", usd: 2609, date: "2026-12-02"),  // 1 day
+            assigned("other", usd: 1857, date: "2026-12-01"), // another amount
+        ]
+        XCTAssertEqual(
+            BankChargeInbox.chargeToReopen(charges, usdCents: 2609, expenseDate: day)?.id,
+            "near"
+        )
+    }
+
+    func testOnlyAssignedChargesAreReopened() throws {
+        let day = try XCTUnwrap(CalendarDate("2026-12-01"))
+        // Pending, or dismissed by hand: neither is what verified the expense.
+        let pending = charge("pending", dismissedAt: nil)
+        let dismissed = charge("dismissed", dismissedAt: ago(2))
+        var both = [pending, dismissed]
+        for i in both.indices { both[i].usdCents = 2609; both[i].date = "2026-12-01" }
+        XCTAssertNil(BankChargeInbox.chargeToReopen(both, usdCents: 2609, expenseDate: day))
+        XCTAssertNil(BankChargeInbox.chargeToReopen(
+            [assigned("x", usd: 2609, date: "2026-11-20")], usdCents: 2609, expenseDate: day
+        ), "outside the window: not this expense's charge")
+    }
 }

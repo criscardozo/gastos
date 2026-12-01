@@ -31,9 +31,26 @@ enum AutoMatch {
         let window = BankMatch.rateWindow(today: today)
         do {
             let charges = try await firestore.fetchBankCharges(householdId: householdId, source: .default)
-            let expenses = try await firestore.fetchExpenses(
-                householdId: householdId, startDate: window.start.raw, endDate: window.end.raw
+            // The window only feeds the learned rate, and an older expense
+            // does not move: from the device's cache. What has to be fresh is
+            // what a charge can pair with — expenses on its own date, which is
+            // today or yesterday — so only those two days go to the server.
+            // Both actions run this on every purchase; reading the whole 45
+            // days from the server each time was most of what a purchase cost
+            // in reads (2026-12-01 review, IOS-3).
+            let recentStart = PeriodLogic.addDays(today, -1)
+            let cached = (try? await firestore.fetchExpenses(
+                householdId: householdId, startDate: window.start.raw, endDate: window.end.raw,
+                source: .cache
+            )) ?? []
+            let recent = try await firestore.fetchExpenses(
+                householdId: householdId, startDate: recentStart.raw, endDate: today.raw
             )
+            let recentIds = Set(recent.compactMap(\.id))
+            let expenses = recent + cached.filter { expense in
+                guard let id = expense.id else { return false }
+                return !recentIds.contains(id) && expense.date < recentStart.raw
+            }
             let now = await apply(
                 firestore: firestore, householdId: householdId, household: household,
                 today: today, charges: charges, expenses: expenses, timeout: timeout

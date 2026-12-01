@@ -427,31 +427,46 @@ struct HistoryView: View {
             // stated. On the row rather than only in the detail, because an
             // estimate nobody can see is just a number — and the row is where
             // you would notice it was off.
-            if expense.isEstimated {
-                Text(l10n.t("recurring.estimated"))
-                    .appFont(11, .semibold)
-                    .foregroundStyle(Theme.amberText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            // Only while the charge is there to be restored: see
-            // BankChargeInbox.canUndoFiling.
-            if BankChargeInbox.canUndoFiling(
+            //
+            // Both on ONE line (2026-12-01 review, I-UI-4): stacked, they made
+            // this row four lines tall, and the undo was a bare 10-pt arrow —
+            // far under the 44-pt target, and nothing said what it undid.
+            let canUndo = BankChargeInbox.canUndoFiling(
                 chargeId: expense.filedFromChargeId,
                 charges: model.bankCharges,
                 now: Date()
-            ), let id = expense.id {
-                Button {
-                    model.undoRecurring(expenseId: id)
-                } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .appFont(10.5, .semibold)
-                        .foregroundStyle(Theme.inkTertiary)
+            )
+            if expense.isEstimated || canUndo {
+                HStack(spacing: 8) {
+                    if expense.isEstimated {
+                        Text(l10n.t("recurring.estimated"))
+                            .appFont(11, .semibold)
+                            .foregroundStyle(Theme.amberText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    // Only while the charge is there to be restored: see
+                    // BankChargeInbox.canUndoFiling.
+                    if canUndo, let id = expense.id {
+                        Button {
+                            model.undoRecurring(expenseId: id)
+                        } label: {
+                            HStack(spacing: 2) {
+                                Image(systemName: "arrow.uturn.backward")
+                                    .iconFont(10, .semibold)
+                                Text(l10n.t("recurring.undo"))
+                                    .appFont(11, .semibold)
+                            }
+                            .foregroundStyle(Theme.inkSecondary)
+                            // The tap area grows past the label without
+                            // making the row any taller.
+                            .contentShape(Rectangle().inset(by: -12))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(
+                            "\(l10n.t("recurring.undo")) — \(l10n.t("recurring.autoBadge"))"
+                        )
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(
-                    "\(l10n.t("recurring.undo")) — \(l10n.t("recurring.autoBadge"))"
-                )
             }
         }
     }

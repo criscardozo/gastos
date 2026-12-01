@@ -1099,6 +1099,17 @@ describe("households/{id}/bankCharges", () => {
     // Not restorable as if it had been discarded: the stamp cannot be cleared
     // by taking dismissedAt away.
     await assertFails(updateDoc(charge, { dismissedAt: deleteField() }));
+    // Taking the verification back reopens it: both stamps go together.
+    await assertSucceeds(
+      updateDoc(charge, { assignedAt: deleteField(), dismissedAt: deleteField() }),
+    );
+    // An outsider cannot do even that.
+    await assertFails(
+      updateDoc(doc(db(env, CAROL), "households", HOUSEHOLD, "bankCharges", "gmail-1"), {
+        assignedAt: deleteField(),
+        dismissedAt: deleteField(),
+      }),
+    );
   });
 
   it("an outsider cannot dismiss a charge", async () => {
