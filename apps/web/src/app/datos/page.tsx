@@ -280,9 +280,18 @@ export default function DataPage() {
           t,
         });
 
+  // Same error state as the workbook: a PDF that failed (the jsPDF chunk not
+  // loading, say) used to end in nothing at all — no file, no message, and
+  // an unhandled rejection in the console (2026-12-01 review, WEB-7).
   const exportPdf = async () => {
     const payload = payloadFor("pdf");
-    if (payload !== null) await exportExpensesPdf(payload);
+    if (payload === null) return;
+    try {
+      await exportExpensesPdf(payload);
+    } catch (error) {
+      console.error("[gastos] pdf export", error);
+      setExportPhase("error");
+    }
   };
 
   const exportExcel = async () => {
@@ -459,7 +468,14 @@ export default function DataPage() {
           <span className="text-[11.5px] text-ink-3">{t("gridHint")}</span>
         </div>
 
-        {isCycle && reckonings.failed ? (
+        {preset === "custom" && customFrom !== "" && customTo !== "" && customFrom > customTo ? (
+          // Its own message: it read "no expenses in this range", which is
+          // true of a range that does not exist and says nothing about why
+          // (2026-12-01 review, WEB-8).
+          <p className="py-6 text-center text-[13px] font-semibold text-over-text">
+            {t("rangeBackwards")}
+          </p>
+        ) : isCycle && reckonings.failed ? (
           <p className="py-6 text-center text-[13px] font-semibold text-over-text">
             {t("cycleUnknown")}
           </p>

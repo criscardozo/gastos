@@ -1547,6 +1547,12 @@ test("a date field takes a one-digit day and a fix in the middle", async ({ page
   // Half a date is not accepted: blur puts the stored one back.
   await to.blur();
   await expect(to).toHaveValue("03/01/2027");
+
+  // A range that runs backwards says so, rather than "no expenses".
+  await to.fill("01/12/2026");
+  await to.blur();
+  await expect(page.getByText(/es posterior a "Hasta"/)).toBeVisible();
+  await expect(page.getByText("No hay gastos en este rango.")).toHaveCount(0);
 });
 
 test("Datos keeps its category filter when the filter leaves nothing", async ({ page }) => {

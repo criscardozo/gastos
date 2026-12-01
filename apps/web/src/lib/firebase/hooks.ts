@@ -275,13 +275,31 @@ export function useLearnedRate(
   householdId: string | null,
   today: string | null,
 ): number | null {
+  return useLearnedRateState(householdId, today).rate;
+}
+
+/**
+ * The learned rate, and whether its window is still loading. A caller that
+ * FILES with the rate waits on `loading`: the recurring run started before the
+ * window arrived, saw no rate, and asked the household to type amounts it
+ * could have estimated a moment later (2026-12-01 review, WEB-5).
+ */
+export function useLearnedRateState(
+  householdId: string | null,
+  today: string | null,
+): { rate: number | null; loading: boolean; expenses: Expense[] } {
   const window = today === null ? null : rateWindow(today);
-  const { expenses } = useExpensesRange(
+  const { expenses, loading } = useExpensesRange(
     householdId,
     window?.start ?? null,
     window?.end ?? null,
   );
-  return today === null ? null : learnRateAsOf(expenses, today);
+  return {
+    rate: today === null ? null : learnRateAsOf(expenses, today),
+    loading: today === null || loading,
+    // The window itself, for matching: see the bank panel in /gastos.
+    expenses,
+  };
 }
 
 /* ── Bank charges waiting to be matched ────────────────────────────────── */

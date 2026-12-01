@@ -5,6 +5,7 @@
 
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -21,7 +22,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { BankChargesPanel } from "@/components/bank-charges-panel";
 import { ReadFailedLine } from "@/components/ui/read-failed";
 import { ExpenseDetailDialog } from "@/components/expense-detail-dialog";
-import { useBankCharges, useExpensesRange, useLearnedRate } from "@/lib/firebase/hooks";
+import { useBankCharges, useExpensesRange, useLearnedRateState } from "@/lib/firebase/hooks";
 import { getFirebaseClient } from "@/lib/firebase/client";
 import { monthSelection, resolveSelection } from "@/lib/period-selection";
 import {
@@ -203,7 +204,18 @@ export default function ExpensesPage() {
 
   // The household's rate as of today, over the shared window — not this
   // range's: browsing an old period must not reprice today's charges.
-  const learnedRate = useLearnedRate(household?.id ?? null, today);
+  const { rate: learnedRate, loading: rateLoading, expenses: rateWindowExpenses } = useLearnedRateState(
+    household?.id ?? null,
+    today,
+  );
+  // What a bank charge may be matched to: the period on screen AND the last
+  // 45 days the rate is learned from. Only the first, and a charge from the
+  // last days of a period lost its suggestion the moment the next period
+  // started (2026-12-01 review, WEB-6).
+  const matchableExpenses = useMemo(() => {
+    const seen = new Set(expenses.map((e) => e.id));
+    return [...expenses, ...rateWindowExpenses.filter((e) => !seen.has(e.id))];
+  }, [expenses, rateWindowExpenses]);
 
   // The run. Above the early return, like every other hook here — see the
   // note on useExpenseFilters for what putting one below it costs.
@@ -211,7 +223,7 @@ export default function ExpensesPage() {
   const uid = user?.uid ?? null;
   const categoriesById = household?.categories;
   useEffect(() => {
-    if (chargesLoading || rulesLoading || householdId === null || uid === null) return;
+    if (chargesLoading || rulesLoading || rateLoading || householdId === null || uid === null) return;
     const plan = planRecurringRun(
       // Only the charges that belong to Gastos, as on iOS and in the bank
       // panel below. A credit-card charge belongs to a card statement: filing
@@ -260,7 +272,7 @@ export default function ExpensesPage() {
         await filing.catch(() => {});
       }
     })();
-  }, [charges, recurringRules, categoriesById, householdCards, learnedRate, chargesLoading, rulesLoading, householdId, uid, write]);
+  }, [charges, recurringRules, categoriesById, householdCards, learnedRate, chargesLoading, rulesLoading, rateLoading, householdId, uid, write]);
 
   const [addForm, setAddForm] = useState<FormState>({
     amount: "",
@@ -861,7 +873,7 @@ export default function ExpensesPage() {
       <BankChargesPanel
         household={household}
         charges={charges}
-        expenses={expenses}
+        expenses={matchableExpenses}
         rate={learnedRate}
         expenseLabel={(e) =>
           e.note !== ""
