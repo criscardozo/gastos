@@ -470,7 +470,7 @@ nuevo) o, si es visual, mirado en captura.
 | INF-6 | Hecho | Las reglas solo dejan estirar o extender un período reciente; test que falla sin el límite. **Reglas desplegadas** |
 | INF-7 | No se hace | Riesgo aceptado: un miembro puede escribir sin límite en su propio hogar igual, así que topear hogares no cambia nada. Lo que lo cerraría es Firebase App Check (gratis), que es un proyecto aparte |
 | INF-8 | Hecho | `restore --production` exige un backup de producción de menos de una hora; test |
-| INF-9 | En curso | Vectores compartidos para resúmenes, impuestos, tasa ARS, bandeja y montos USD |
+| INF-9 | Hecho, v1.17.0 | Cinco archivos nuevos de vectores (resúmenes, impuestos, tasa ARS, bandeja, montos USD), corridos por Swift y TypeScript (y la ingesta para los montos). Aparecieron dos diferencias y se alinearon: el punto final después del monto (la ingesta ahora lo saca, como iOS) y el código HTTP de la cotización (iOS acepta cualquier 2xx, como la web) |
 | INF-10 | Hecho | Comentarios de cabecera de Code.gs y firestore.rules |
 | Mejoras infra | 1 (versión en el latido), 4 (reglas recorren los vectores de id), 6 (CI: token de solo lectura y acciones fijadas por commit) hechas. 2 (tests de la corrida de ingesta) y 5 (deriva de índices) quedan. 3 descartada: las apps no leen la respuesta del ping |
 | Mejoras iOS | 1, 2 (`-gd-tab services/pastPeriods`), 3, 4 (tasa una vez), 6 (widget con período terminado), 8 (cola del reloj al cerrar sesión) hechas. 5 (tests de AutoMatch) queda: AutoMatch vive en App, fuera del target de tests. 7 (corrida de reglas esperando al servidor) queda |
@@ -478,5 +478,8 @@ nuevo) o, si es visual, mirado en captura.
 | I-UI-3 | No era un bug | El botón flotante reserva su espacio al final del scroll; en reposo tapa lo que está debajo, como en cualquier pantalla con botón flotante |
 | I-UI-5 | Hecho a medias, a propósito | "Elegí la tarjeta" en vez de "Agregar" gris. NO un toque directo: agregar a Tarjetas saca el cargo de la lista del banco, y un toque sin querer no debería hacerlo |
 | W-UI-2 / I-UI-6 | Descartado | Sin separador de miles fue decisión de Cristian del 2/10/2026 (`MoneyFormatter.swift`, `lib/money.ts`) |
-| W-UI-1, 3, 4, 5, 6, 7, 9, 10 | En curso | |
+| W-UI-1, W-UI-10 | Hecho, v1.17.0 | Servicios, Tarjetas y Ajustes en dos columnas desde 1280 px; capturas a 1440 y 1024, claro y oscuro |
+| W-UI-3, W-UI-4 | Hecho, v1.17.0 | Texto del panel del banco; filas sin candidato con solo "Elegir gasto", "Crear gasto" y "Descartar" |
+| W-UI-5, W-UI-6 | Hecho, v1.17.0 | Tarjeta de categorías a su altura; los desplegables con el estilo de los campos de la app |
+| W-UI-7, W-UI-9 | Hecho, v1.17.0 | Estadísticas sin "AUD" repetido; la semana en siete barras |
 | W-UI-8 | Espera a Cristian | ¿"Ciclo actual" en Estadísticas? |
