@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   assertFails,
   assertSucceeds,
@@ -967,6 +969,24 @@ describe("households/{id}/bankCharges", () => {
   });
   const chargeRef = (uid: string | null, id: string) =>
     doc(db(env, uid), "households", HOUSEHOLD, "bankCharges", id);
+
+  // Every case of the shared id vectors, not one literal id: the rules are the
+  // third implementation of the id (after the ingest and iOS), and the only
+  // one that was not held to the vectors (2026-12-01 review).
+  it("accepts the id of every case in the shared vectors, and only that id", async () => {
+    const vectors = JSON.parse(
+      readFileSync(join(__dirname, "../../../shared/bank-charge-id-vectors.json"), "utf8"),
+    ) as { cases: { date: string; usdCents: number; cardLast4: string | null; expected: string }[] };
+    expect(vectors.cases.length).toBeGreaterThan(2);
+    for (const c of vectors.cases) {
+      const fields = notified({ date: c.date, usdCents: c.usdCents });
+      if (c.cardLast4 === null) delete (fields as Record<string, unknown>).cardLast4;
+      else (fields as Record<string, unknown>).cardLast4 = c.cardLast4;
+      await assertSucceeds(setDoc(chargeRef(ALICE, c.expected), fields));
+      // The same charge under any other id is refused.
+      await assertFails(setDoc(chargeRef(ALICE, `${c.expected}0`), fields));
+    }
+  });
 
   it("a member may file a charge from the bank's notification, under its shared id", async () => {
     await assertSucceeds(setDoc(chargeRef(ALICE, "bbva-2026-10-26-724-2024"), notified()));
