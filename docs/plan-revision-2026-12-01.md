@@ -4,17 +4,16 @@ Pedido de Cristian: análisis profundo de iOS, web y el resto, con mejoras, bugs
 y mejoras de UI. Según `docs/reglas/codigo.md`, esto es **solo el plan**: nada
 de lo que está acá se arregló todavía. Cristian decide qué se hace.
 
-Estado del documento: se escribe por partes, y cada parte se commitea al
-terminarla. Una sección que dice **PENDIENTE** todavía no se revisó.
+Estado del documento: completo. Las seis partes están hechas.
 
 | Parte | Estado |
 |---|---|
 | 1. UI web | hecha |
 | 2. UI iOS | hecha |
-| 3. Bugs y mejoras de iOS (código) | PENDIENTE — revisión en curso |
+| 3. Bugs y mejoras de iOS (código) | hecha |
 | 4. Bugs y mejoras de web (código) | hecha |
 | 5. Reglas, ingesta, scripts y CI | hecha |
-| 6. Orden sugerido | PENDIENTE |
+| 6. Orden sugerido | hecha |
 
 Cómo se hizo: capturas de cada pantalla con los emuladores y el seed
 (`~/.cache/gastos-ux/`), y lectura del código. Lo que no se pudo verificar se
@@ -159,6 +158,86 @@ Igual que W-UI-2: `$ 431989.84 ARS`. Se arregla en los dos lados a la vez.
 
 No se miró: los tamaños de texto de accesibilidad (Dynamic Type) en las
 pantallas nuevas, la hoja de "Nuevo gasto", el widget ni el reloj.
+
+## 3. Bugs y mejoras de iOS (código)
+
+Detalle completo, en inglés, con archivo y línea:
+[`revision-2026-12-01-ios.md`](revision-2026-12-01-ios.md). Lo revisó un agente
+leyendo el código, sin compilar ni correr nada. Yo confirmé IOS-1 leyendo el
+código, pero no lo pude reproducir en el simulador (dejó de aceptar toques). El
+resto está **reportado, no verificado por mí**.
+
+### Importancia alta
+
+**IOS-1 · Tarjetas deja de actualizarse después de salir de la pestaña y
+volver.** Al salir, la pantalla corta sus dos escuchas de Firestore pero
+conserva los resúmenes en memoria. Al volver, como los resúmenes "ya están",
+no vuelve a escuchar los cargos (`CardsView.swift:502-507` y `:511-518`). La
+lista queda con datos viejos:
+- Tocar el tilde de "comprobado" escribe, pero la pantalla no cambia; un
+  segundo toque lo vuelve a desmarcar.
+- Un cargo agregado desde la bandeja no aparece en la lista.
+
+Se arregla reiniciando la escucha de cargos cada vez que arranca la pantalla.
+
+### Importancia media
+
+**IOS-2 · Deshacer una verificación automática equivocada pierde el cargo del
+banco.** Sacar la verificación (o editar el importe) solo escribe el gasto. El
+cargo queda marcado como asignado, no aparece en ninguna lista y se borra a las
+48 h. Nada vuelve a dejarlo pendiente. Importa más ahora que la app verifica
+sola (v1.13.0).
+
+**IOS-3 · Muchas lecturas de Firestore por cada compra.** Las dos acciones de
+Atajos y la actualización en segundo plano leen del servidor semanas de gastos
+en cada corrida (120 + 45 + 45 días por compra). El agente estima unas 1.250
+lecturas por compra con 6 gastos por día; no se midió en producción. La cuota
+gratuita es de 50.000 lecturas por día, así que hoy entra, pero es lo primero
+que crece. Propuesta: leer de la caché local y pedir al servidor solo lo nuevo.
+
+**IOS-4 · La actualización en segundo plano puede pasarse de su tiempo** sin
+avisarle a iOS que terminó, porque espera una escritura sin límite. iOS
+penaliza eso dándole menos turnos a la app, y de esos turnos dependen las
+notificaciones locales.
+
+**IOS-5 · "Cargo del banco" todavía puede cargar avisos que no son compras.**
+El filtro de hoy (v1.15.1) rechaza por una lista de verbos de plata que entra.
+Una transferencia enviada, un reintegro o una compra rechazada en USD se
+guardarían igual como cargo sin comercio, y la verificación automática podría
+usarlos. Propuesta: invertir la regla — cargar solo lo que tiene forma de
+compra ("a COMERCIO, con tu tarjeta *1234") y registrar el resto en el Registro
+de Atajos sin cargarlo.
+
+### Importancia baja
+
+- **IOS-6 · Pasar un cargo del banco a Tarjetas borra el cargo.** Si el email
+  de la misma compra todavía no se leyó, lo vuelve a cargar. Es el mismo
+  problema que se resolvió para los gastos con `assignedAt`; el camino de
+  Tarjetas no se cambió. La web hace lo mismo.
+- **IOS-7 · `gastos://cargos` y tocar un aviso de cargo pueden dejar de abrir
+  la sección del banco** después de un arranque en frío.
+- **IOS-8 · Un toque en una notificación que abre la app puede perderse** si
+  llega antes de que la app termine de arrancar. Sin confirmar.
+- **IOS-9 · Si la escucha de gastos da error, el widget y el reloj muestran
+  "queda todo el presupuesto"**, y no se reconecta hasta reiniciar la app o
+  cambiar de período.
+
+### Mejoras (no son bugs)
+
+1. Una sola pantalla de períodos anteriores (es I-UI-1).
+2. `-gd-tab` ya no llega a Servicios ni a Períodos anteriores, así que no se
+   pueden fotografiar en tamaños de texto de accesibilidad.
+3. Comentarios viejos en `RootView.swift` (hablan de un menú "Más" y de cinco
+   pestañas) y en `FirestoreService.swift`.
+4. La tasa aprendida se recalcula por cada cargo pendiente en cada dibujado;
+   calcularla una vez.
+5. Tests para el pegamento de la verificación automática (`AutoMatch`), que hoy
+   solo tiene cubierta la parte pura.
+6. El widget sigue mostrando el período viejo después de que termina.
+7. La corrida de reglas espera al servidor con la app abierta; sin señal, el
+   informe no aparece.
+8. La cola del reloj sobrevive al cierre de sesión: gastos encolados con una
+   cuenta se cargarían en el hogar de la siguiente.
 
 ## 4. Bugs y mejoras de web (código)
 
@@ -308,3 +387,57 @@ el script) y, al cargar, buscar el mismo monto y tarjeta en el día vecino.
 
 No se revisó: no se corrió ningún test, y no se pudo comprobar que el script
 pegado en Apps Script coincida con el del repo.
+
+## 6. Orden sugerido
+
+Cristian decide. Esta es mi propuesta, de lo más urgente a lo que puede esperar.
+
+**Tanda 1 — arreglos chicos de cosas que rompí esta semana**
+
+| Punto | Qué | Por qué primero |
+|---|---|---|
+| WEB-4 | Campo de fecha: corregir dígitos y aceptar un solo dígito | De uso diario, publicado hoy |
+| INF-4 | Script de `upd`: detección del teléfono y candado | Si falla, la firma vence sin aviso |
+
+**Tanda 2 — bugs que tocan plata o datos**
+
+| Punto | Qué |
+|---|---|
+| IOS-1 | Tarjetas no se actualiza al volver a la pestaña |
+| WEB-1 | Una regla carga como gasto cargos de la tarjeta de crédito |
+| IOS-2 | Deshacer una verificación pierde el cargo del banco |
+| WEB-3 | Lecturas fallidas mostradas como "vacío" (sobre todo Tarjetas) |
+| WEB-2 | Gasto fechado un día antes con la pestaña abierta |
+| IOS-5 | "Cargo del banco": cargar solo lo que tiene forma de compra |
+
+**Tanda 3 — robustez de la ingesta y de la cuota gratuita**
+
+INF-1 (URL de "Traer" pública), INF-2 e INF-3 (cargos que vuelven o se
+duplican), IOS-6 (mismo problema en Tarjetas), IOS-3 (lecturas por compra),
+IOS-4 (tiempo en segundo plano).
+
+**Tanda 4 — UI**
+
+- Rápidos: W-UI-2 / I-UI-6 (separador de miles), W-UI-3 (texto "por email"),
+  I-UI-1 (una sola pantalla de períodos), I-UI-2 (nombre del botón Servicios),
+  I-UI-3 (margen del botón flotante), W-UI-7 (sacar "AUD" repetido).
+- Con diseño de por medio: W-UI-1 / W-UI-10 (dos columnas en Servicios,
+  Tarjetas y Ajustes), W-UI-4 (panel de cargos del banco), I-UI-4 (fila del
+  gasto estimado), I-UI-5 (agregar a Tarjetas con un toque), W-UI-9.
+- A decidir antes: W-UI-8 (¿"Ciclo actual" en Estadísticas?).
+
+**Tanda 5 — el resto**
+
+Los puntos de importancia baja (INF-5 a INF-10, WEB-5 a WEB-8, IOS-7 a IOS-9)
+y las listas de mejoras. INF-9 (vectores compartidos que faltan) conviene
+hacerlo antes de tocar la lógica de Tarjetas.
+
+## Qué no se revisó
+
+- Nada de lo de las partes 3, 4 y 5 se ejecutó: salió de leer el código. Antes
+  de arreglar cada punto hay que reproducirlo.
+- Web: categorías, varios diálogos, onboarding, casi todo Ajustes y los
+  exportadores. La versión de teléfono (deprecada) quedó afuera a propósito.
+- iOS: tamaños de texto de accesibilidad en las pantallas nuevas, la hoja de
+  "Nuevo gasto", el widget y el reloj en pantalla.
+- Que el script pegado en Apps Script sea el mismo que el del repo.
