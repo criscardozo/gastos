@@ -15,6 +15,7 @@ import { useAuth, useHousehold, useLocale } from "@/components/providers";
 import { useAppError } from "@/components/app-error";
 import { Icon } from "@/components/ui/icon";
 import { canAddExpense } from "@/lib/period-gate";
+import { keepUntouchedDate } from "@/lib/add-row-date";
 import { useExpenseFilters } from "@/components/use-expense-filters";
 import { Segmented } from "@/components/ui/segmented";
 import { BankChargesPanel } from "@/components/bank-charges-panel";
@@ -952,7 +953,12 @@ export default function ExpensesPage() {
           <Icon name="add_circle" size={20} className="text-accent" />
           <ExpenseFormFields
             form={effectiveAddForm}
-            setForm={setAddForm}
+            // Not setAddForm: the row writes the whole resolved form back,
+            // and an untouched date must stay "" — today as of the submit,
+            // not as of the first keystroke. See lib/add-row-date.ts.
+            setForm={(next) =>
+              setAddForm(keepUntouchedDate(addForm, next, effectiveAddForm.date))
+            }
             categories={categories}
             amountRef={amountRef}
             noteSuggestions={noteSuggestions}

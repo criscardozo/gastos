@@ -4208,3 +4208,32 @@ test("saving a rule leaves a credit-card charge in the Tarjetas inbox", async ({
   expect(await filed("gmail-nf-credit")).toBe(false);
   expect(await creditPending()).toBe(true);
 });
+
+// An untouched date in the Gastos add row means "today", but the first
+// keystroke in the amount stored today's date as if somebody had picked it, so
+// a tab left open past midnight filed the next day's expenses on the day
+// before — across a boundary, in the previous period (review 2026-12-01,
+// WEB-2). The clock is Playwright's, installed at the real time so the
+// emulators see nothing odd; only the page jumps a day.
+test("the add row's date keeps following today after typing", async ({ page }) => {
+  await page.clock.install();
+  const email = `e2e-addday-${Date.now()}@test.dev`;
+  await page.goto("/");
+  await page.waitForFunction(() => typeof window.__devSignIn === "function");
+  await page.evaluate((e) => window.__devSignIn!("Medianoche Tester", e), email);
+  await expect(page.getByText("¿Armamos el hogar?")).toBeVisible();
+  await page.getByText("Crear nuestro hogar").click();
+  await page.getByRole("button", { name: "Listo, a gastar con criterio" }).click();
+  await expect(page.getByText("Te queda")).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole("link", { name: "Gastos", exact: true }).click();
+  const amount = page.getByLabel("0.00", { exact: true }).first();
+  const date = page.getByRole("textbox", { name: "Fecha", exact: true }).first();
+  await expect(date).toHaveValue(dmy(sydneyDate()));
+  await amount.fill("12");
+
+  // The laptop lid closes for a day; providers.tsx re-reads today every minute.
+  await page.clock.fastForward("24:00:00");
+  await expect(date).toHaveValue(dmy(sydneyDate(1)));
+  await expect(amount).toHaveValue("12");
+});
