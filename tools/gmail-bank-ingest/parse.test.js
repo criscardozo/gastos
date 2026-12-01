@@ -260,3 +260,14 @@ describe("moneyToCents (shared/usd-amount-vectors.json)", () => {
     expect(wrong).toEqual([]);
   });
 });
+
+describe("a full stop after the amount", () => {
+  it("is not part of the figure, as on iOS", () => {
+    // "U$S 7,24." — the sentence's full stop right after the number. iOS
+    // trims it before reading the cents; the ingest called the mail
+    // unreadable, so one text could give two outcomes.
+    const result = classifyBankNotification(body({ amount: "7,24." }), SYDNEY);
+    expect(result.status).toBe("charge");
+    expect(result.charge.usdCents).toBe(724);
+  });
+});

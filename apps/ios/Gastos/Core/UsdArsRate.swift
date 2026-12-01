@@ -83,7 +83,8 @@ struct UsdArsRate: Equatable, Sendable {
         request.timeoutInterval = 4
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return nil }
+            // Any 2xx, as the web takes it (lib/usd-rate.ts `response.ok`).
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
             return data
         } catch {
             return nil

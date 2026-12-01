@@ -138,7 +138,11 @@ function classifyBankNotification(html, timeZone) {
 
   var amount = text.match(/U\$S\s*([\d.,]+)/i) || text.match(/US\$\s*([\d.,]+)/i);
   if (amount === null) return { status: "unparsed" };
-  var usdCents = moneyToCents(amount[1]);
+  // A sentence's full stop after the figure ("U$S 7,24.") is not part of it.
+  // Trimmed the same way the iOS notification reader trims it, so one text
+  // gives one charge id whichever path read it — the ingest used to call this
+  // unreadable while iOS read 724 (2026-12-02, shared/usd-amount-vectors.json).
+  var usdCents = moneyToCents(amount[1].replace(/[.,]+$/, ""));
   if (usdCents === null) return { status: "unparsed" };
 
   var when = text.match(
