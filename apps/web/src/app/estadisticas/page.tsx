@@ -23,6 +23,7 @@ import {
   DayLine,
   HeadlineStat,
   UsdOverAud,
+  WeekdayBars,
   PaceChart,
   StatCard,
 } from "@/components/charts";
@@ -474,28 +475,22 @@ export default function StatsPage() {
 
               {/* Weekdays */}
               <StatCard title={t("weekdayTitle")} hint={t("weekdayHint")}>
-                <div className="flex flex-col gap-2.5">
-                  {stats.weekdays.map((day) => (
-                    <BarRow
-                      key={day.weekday}
-                      label={weekdayNames[day.weekday]}
-                      value={
-                        <UsdOverAud
-                          usd={usd(day.averageUsdCents)}
-                          aud={money(day.averageCents)}
-                          hasUsd={day.averageUsdCents > 0}
-                        />
-                      }
-                      fraction={
-                        day.averageCents /
-                        Math.max(
-                          ...stats.weekdays.map((d) => d.averageCents),
-                          1,
-                        )
-                      }
-                    />
-                  ))}
-                </div>
+                <WeekdayBars
+                  days={stats.weekdays.map((day) => {
+                    const aud = money(day.averageCents);
+                    const amount =
+                      day.averageUsdCents > 0
+                        ? `${usd(day.averageUsdCents)} · ${aud}`
+                        : aud;
+                    return {
+                      key: day.weekday,
+                      label: weekdayNames[day.weekday],
+                      description: `${weekdayNames[day.weekday]} · ${amount}`,
+                      valueLabel: compact(day.averageCents),
+                      cents: day.averageCents,
+                    };
+                  })}
+                />
               </StatCard>
 
               {/* Who entered what — only worth a card when both did */}

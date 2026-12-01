@@ -28,6 +28,11 @@ import { CurrencyTag } from "@/components/ui/marks";
  * every card and row on Estadísticas led with a black bar while the one known
  * figure sat underneath in small grey: the hierarchy upside down exactly when
  * there was one number to show. Same fix as iOS's UsdOverAud.
+ *
+ * An AUD figure on its own carries no currency tag. AUD is the only currency
+ * anyone types; the tag was repeated next to every amount on the screen, more
+ * than fifteen times, to say what nobody could have doubted. It stays where
+ * the two currencies sit together, because there it tells them apart.
  */
 export function UsdOverAud({
   usd,
@@ -55,7 +60,6 @@ export function UsdOverAud({
           <span className={`tnum font-bold tracking-[-0.01em] text-ink ${primary}`}>
             {aud}
           </span>
-          <CurrencyTag currency="AUD" />
         </span>
       </span>
     );
@@ -176,6 +180,71 @@ export function DayBars({
           />
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Seven compact columns, Monday to Sunday — the shape of the week at a glance.
+ *
+ * Seven full-width rows said the same with a lot more paper, and with little
+ * data they were a column of zeros. Only the tallest bar carries its figure:
+ * the rest are read by height, and each column names its own amount on hover
+ * and to a screen reader.
+ */
+export function WeekdayBars({
+  days,
+}: {
+  days: {
+    key: number;
+    /** Short day name, drawn under the bar. */
+    label: string;
+    /** The column's whole reading: day and amount, for title and aria-label. */
+    description: string;
+    /** The figure printed over the tallest bar. */
+    valueLabel: string;
+    cents: number;
+  }[];
+}) {
+  const max = Math.max(...days.map((d) => d.cents), 0);
+  const peak = max > 0 ? days.findIndex((d) => d.cents === max) : -1;
+  return (
+    <div className="flex gap-2" role="list">
+      {days.map((d, i) => (
+        <div
+          key={d.key}
+          role="listitem"
+          title={d.description}
+          aria-label={d.description}
+          className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
+        >
+          <div className="flex h-[112px] w-full flex-col items-center justify-end gap-1">
+            {i === peak && (
+              <span
+                aria-hidden
+                className="tnum whitespace-nowrap text-[11.5px] font-bold text-ink"
+              >
+                {d.valueLabel}
+              </span>
+            )}
+            <div
+              className="w-full max-w-[44px] rounded-t-[6px] rounded-b-[2px]"
+              style={{
+                // A day with nothing keeps a hairline, so the week reads as
+                // seven days rather than as missing ones.
+                height: max > 0 && d.cents > 0 ? `${Math.max((d.cents / max) * 84, 3)}px` : "3px",
+                background: d.cents > 0 ? "var(--accent)" : "var(--track)",
+              }}
+            />
+          </div>
+          <span
+            aria-hidden
+            className={`text-[11.5px] font-semibold ${i === peak ? "text-ink" : "text-ink-3"}`}
+          >
+            {d.label}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
