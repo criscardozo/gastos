@@ -177,4 +177,46 @@ final class BankChargeInboxTests: XCTestCase {
             [assigned("x", usd: 2609, date: "2026-11-20")], usdCents: 2609, expenseDate: day
         ), "outside the window: not this expense's charge")
     }
+
+    func testReopenMatchesTheSharedVectors() throws {
+        struct Vectors: Decodable {
+            struct Charge: Decodable {
+                let id: String
+                let usdCents: Int
+                let date: String
+                let assigned: Bool
+            }
+            struct Case: Decodable {
+                let name: String
+                let usdCents: Int
+                let expenseDate: String
+                let charges: [Charge]
+                let expected: String?
+            }
+            let reopenWindowDays: Int
+            let cases: [Case]
+        }
+        let url = try XCTUnwrap(
+            Bundle(for: BankChargeInboxTests.self)
+                .url(forResource: "bank-charge-reopen-vectors", withExtension: "json")
+        )
+        let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+        XCTAssertEqual(BankChargeInbox.reopenWindowDays, vectors.reopenWindowDays)
+        XCTAssertGreaterThan(vectors.cases.count, 2)
+        for c in vectors.cases {
+            let charges = c.charges.map { v -> BankCharge in
+                var charge = BankCharge(
+                    docId: v.id, usdCents: v.usdCents, date: v.date, merchant: "",
+                    cardLast4: nil, dismissedAt: v.assigned ? ago(1) : nil
+                )
+                if v.assigned { charge.assignedAt = ago(1) }
+                return charge
+            }
+            let day = try XCTUnwrap(CalendarDate(c.expenseDate))
+            XCTAssertEqual(
+                BankChargeInbox.chargeToReopen(charges, usdCents: c.usdCents, expenseDate: day)?.id,
+                c.expected, c.name
+            )
+        }
+    }
 }

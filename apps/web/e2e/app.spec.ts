@@ -392,6 +392,26 @@ test("a bank charge is matched to the expense it paid for", async ({
     .toBe(true);
   // And it is not offered back under the discarded ones.
   await expect(page.getByText(/descartado/i)).toHaveCount(0);
+
+  // Taking the verification back puts the charge back in the pending list:
+  // the expense only remembers the USD, and a wrong match used to cost the
+  // charge for good (2026-12-01 review, IOS-2).
+  await page.getByRole("button", { name: /Editar el USD del banco — Coles/ }).click();
+  await page.getByRole("button", { name: "Quitar verificación" }).click();
+  await expect(page.getByText("1 cargo del banco sin asignar")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const charges = await request.get(
+        `${REST}/households/${householdId}/bankCharges`,
+        { headers: { Authorization: "Bearer owner" } },
+      );
+      const body = (await charges.json()) as {
+        documents?: { fields?: { assignedAt?: unknown; dismissedAt?: unknown } }[];
+      };
+      const fields = body.documents?.[0]?.fields;
+      return fields?.assignedAt === undefined && fields?.dismissedAt === undefined;
+    })
+    .toBe(true);
 });
 
 /** Household-timezone today, shifted by `days`. */

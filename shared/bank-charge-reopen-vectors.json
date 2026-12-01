@@ -1,0 +1,44 @@
+{
+  "_comment": "Which bank charge goes back to pending when an expense's verification is taken back (cleared, changed, or dropped by editing the AUD). An expense stores only the USD it was verified with, not the charge, so the charge is found by that USD: an ASSIGNED charge with exactly that amount, dated within reopenWindowDays of the expense (the bank's date and the person's drift), the nearest one when there are several, none when nothing qualifies. Implemented in Swift (BankChargeInbox.chargeToReopen) and TypeScript (lib/bank-charges.ts chargeToReopen); both run every case. Without it a wrong match cost the charge for good (2026-12-01 review, IOS-2).",
+  "reopenWindowDays": 3,
+  "cases": [
+    {
+      "name": "the nearest assigned charge with that USD",
+      "usdCents": 2609,
+      "expenseDate": "2026-12-01",
+      "charges": [
+        { "id": "far", "usdCents": 2609, "date": "2026-11-27", "assigned": true },
+        { "id": "near", "usdCents": 2609, "date": "2026-12-02", "assigned": true },
+        { "id": "other-amount", "usdCents": 1857, "date": "2026-12-01", "assigned": true }
+      ],
+      "expected": "near"
+    },
+    {
+      "name": "a pending or hand-dismissed charge did not verify anything",
+      "usdCents": 2609,
+      "expenseDate": "2026-12-01",
+      "charges": [
+        { "id": "pending", "usdCents": 2609, "date": "2026-12-01", "assigned": false }
+      ],
+      "expected": null
+    },
+    {
+      "name": "the edge of the window still counts",
+      "usdCents": 500,
+      "expenseDate": "2026-12-31",
+      "charges": [
+        { "id": "edge", "usdCents": 500, "date": "2027-01-03", "assigned": true }
+      ],
+      "expected": "edge"
+    },
+    {
+      "name": "one day past it does not",
+      "usdCents": 500,
+      "expenseDate": "2026-12-31",
+      "charges": [
+        { "id": "outside", "usdCents": 500, "date": "2027-01-04", "assigned": true }
+      ],
+      "expected": null
+    }
+  ]
+}

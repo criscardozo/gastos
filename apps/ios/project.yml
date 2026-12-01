@@ -291,6 +291,8 @@ targets:
         buildPhase: resources
       - path: ../../shared/bank-charge-id-vectors.json
         buildPhase: resources
+      - path: ../../shared/bank-charge-reopen-vectors.json
+        buildPhase: resources
     settings:
       base:
         # Test bundles have no Info.plist of their own; codesigning requires one.

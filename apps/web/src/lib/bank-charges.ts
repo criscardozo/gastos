@@ -112,3 +112,32 @@ export function wasFiledAsExpense(
   return autoExpenseIds.has(chargeId);
 }
 
+/** Days either side of an expense's date a charge may be dated and still be
+ * the one that verified it. shared/bank-charge-reopen-vectors.json. */
+export const REOPEN_WINDOW_DAYS = 3;
+
+/**
+ * The bank charge to put back in the pending list when an expense's
+ * verification is taken back. An expense records only the USD it was
+ * verified with, so: an assigned charge with exactly that USD, dated within
+ * REOPEN_WINDOW_DAYS of the expense, the nearest one. Without it a wrong
+ * match cost the charge for good (2026-12-01 review, IOS-2). The Swift twin
+ * is BankChargeInbox.chargeToReopen; both run the shared vectors.
+ */
+export function chargeToReopen<
+  T extends { usdCents: number; date: string; assigned?: boolean },
+>(charges: readonly T[], usdCents: number, expenseDate: string): T | null {
+  const day = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+  let best: T | null = null;
+  let bestDistance = Infinity;
+  for (const charge of charges) {
+    if (charge.assigned !== true || charge.usdCents !== usdCents) continue;
+    const distance = Math.abs(day(charge.date) - day(expenseDate)) / 86_400_000;
+    if (distance <= REOPEN_WINDOW_DAYS && distance < bestDistance) {
+      best = charge;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+

@@ -28,6 +28,7 @@ import {
   addExpense,
   deleteExpense,
   setExpenseVerification,
+  reopenBankCharge,
   updateExpense,
   type ExpenseInput,
 } from "@/lib/firebase/mutations";
@@ -56,6 +57,7 @@ import {
   chargeIdFromAutoExpense,
 } from "@/lib/firebase/mutations";
 import type { BankChargeDoc, Expense, Household } from "@/lib/firebase/converters";
+import { chargeToReopen } from "@/lib/bank-charges";
 import { categoryCircleBg, categoryColor, isArchived } from "@/lib/categories";
 import { centsToInput, formatCents, formatUsd, parseAmountToCents } from "@/lib/money";
 import {
@@ -411,16 +413,19 @@ export default function ExpensesPage() {
     const previous = expenses.find((e) => e.id === editingId);
     const amountChanged =
       previous !== undefined && previous.amountCents !== input.amountCents;
+    // Not for an expense filed FROM a charge (auto_ id): its USD is what the
+    // bank charged and its AUD was the guess — correcting the AUD is exactly
+    // what should keep the USD.
+    const clearVerification =
+      amountChanged && previous.verified && chargeIdFromAutoExpense(previous.id) === null;
+    if (clearVerification) reopenChargeBehind(previous);
     write(
       updateExpense(
         fb.db,
         household.id,
         editingId,
         input,
-        // Not for an expense filed FROM a charge (auto_ id): its USD is what
-        // the bank charged and its AUD was the guess — correcting the AUD is
-        // exactly what should keep the USD.
-        amountChanged && previous.verified && chargeIdFromAutoExpense(previous.id) === null,
+        clearVerification,
         amountChanged && previous.autoEstimated,
       ),
     );
@@ -438,9 +443,24 @@ export default function ExpensesPage() {
     );
   };
 
+  /**
+   * The bank charge that verified `expense`, back to the pending list — read
+   * before the expense loses its USD, which is the only link between the two
+   * (2026-12-01 review, IOS-2; chargeToReopen in lib/bank-charges.ts).
+   */
+  const reopenChargeBehind = (expense: Expense) => {
+    const fb = getFirebaseClient();
+    if (fb === null || expense.usdCents === null) return;
+    const charge = chargeToReopen(charges, expense.usdCents, expense.date);
+    if (charge !== null) write(reopenBankCharge(fb.db, household.id, charge.id));
+  };
+
   const submitVerify = (usdCents: number | null) => {
     const fb = getFirebaseClient();
     if (fb === null || verifyingId === null) return;
+    // Cleared or changed: the charge behind the old figure verifies nothing now.
+    const previous = expenses.find((e) => e.id === verifyingId);
+    if (previous !== undefined && previous.usdCents !== usdCents) reopenChargeBehind(previous);
     write(setExpenseVerification(fb.db, household.id, verifyingId, usdCents));
     setVerifyingId(null);
     setVerifyAmount("");

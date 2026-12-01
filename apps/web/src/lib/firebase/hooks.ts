@@ -292,7 +292,8 @@ export function useLearnedRate(
 const MAX_PENDING_CHARGES = 50;
 
 export interface BankChargesState {
-  /** Pending AND recoverable — the callers split them with partitionCharges.
+  /** Pending, recoverable, and assigned inside their window — the callers
+   * split them with partitionCharges or isPending, which list no assigned one.
    * Anything past the window is filtered out here and swept. */
   charges: BankChargeDoc[];
   loading: boolean;
@@ -350,7 +351,13 @@ export function useBankCharges(householdId: string | null): BankChargesState {
           console.error("[gastos] sweeping an expired charge", error);
         });
       }
-      return [...pending, ...dismissed];
+      // Assigned ones inside their window too: they are in no list (the
+      // partition skips them), but taking a verification back needs to find
+      // the charge behind it — chargeToReopen — and an undo needs to know it
+      // is still in the collection. Leaving them out made the first impossible.
+      const shown = new Set<BankChargeDoc>([...pending, ...dismissed, ...expired]);
+      const assigned = all.filter((c) => !shown.has(c));
+      return [...pending, ...dismissed, ...assigned];
     },
   );
   return { charges: items, loading, failed };

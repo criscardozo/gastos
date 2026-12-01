@@ -1011,8 +1011,31 @@ export async function importBankChargeAsCardCharge(
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
-  batch.delete(doc(db, "households", householdId, "bankCharges", chargeId));
+  // Stamped, not deleted — as assignBankCharge does: the bank's email for this
+  // purchase is filed under the same id, and with no document there it came
+  // back as a pending charge (2026-12-01 review, IOS-6). The sweep takes it
+  // after 48 hours.
+  batch.update(doc(db, "households", householdId, "bankCharges", chargeId), {
+    assignedAt: serverTimestamp(),
+    dismissedAt: serverTimestamp(),
+  });
   await batch.commit();
+}
+
+/**
+ * Put an assigned charge back in the pending list: the verification it made
+ * was taken back. Both stamps go — the rules accept exactly this. See
+ * chargeToReopen in lib/bank-charges.ts for which charge.
+ */
+export async function reopenBankCharge(
+  db: Firestore,
+  householdId: string,
+  chargeId: string,
+): Promise<void> {
+  await updateDoc(doc(db, "households", householdId, "bankCharges", chargeId), {
+    assignedAt: deleteField(),
+    dismissedAt: deleteField(),
+  });
 }
 
 export async function deleteCardCharge(
