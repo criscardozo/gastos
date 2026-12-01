@@ -1,0 +1,55 @@
+{
+  "_comment": "Credit-card statement windows (Tarjetas). A statement is [startDate, closingDate] plus a dueDate; charges are bucketed by their own date. These are the pure rules both screens use to propose and show one: addMonthsKeepingDay (same day of the month, clamped to the target month's length — a statement closing on the 31st closes on the 28th in February), nextStatementProposal (starts the day after the previous one closed, both dates one month on), firstProposal (no predecessor: this calendar month, closing on its last day, due on the 10th of the next), isPastClosing (today strictly after closingDate; false with no statement) and clampToStatement (today pulled inside the window, so a charge typed on screen is filed into the statement on screen). A null statement means none has been opened yet. Shared because the logic is implemented twice: Swift (apps/ios/Gastos/Core/CardLogic.swift, CardLogic) and TypeScript (apps/web/src/lib/statements.ts); both run every case — apps/ios/GastosTests/CardVectorsTests.swift and apps/web/src/lib/card-statement-vectors.test.ts. Change the vector first.",
+  "addMonthsKeepingDay": [
+    { "name": "same day next month", "date": "2026-01-27", "months": 1, "expected": "2026-02-27" },
+    { "name": "the 31st clamps to February's last day", "date": "2026-01-31", "months": 1, "expected": "2026-02-28" },
+    { "name": "a leap February keeps the 29th", "date": "2028-01-31", "months": 1, "expected": "2028-02-29" },
+    { "name": "the 31st into a 30-day month", "date": "2026-08-31", "months": 1, "expected": "2026-09-30" },
+    { "name": "December rolls into the next year", "date": "2026-12-27", "months": 1, "expected": "2027-01-27" },
+    { "name": "more than a year on", "date": "2026-01-31", "months": 13, "expected": "2027-02-28" },
+    { "name": "back a month, clamped", "date": "2026-03-31", "months": -1, "expected": "2026-02-28" },
+    { "name": "back across the new year", "date": "2026-01-15", "months": -1, "expected": "2025-12-15" }
+  ],
+  "nextStatementProposal": [
+    {
+      "name": "a day after the last one closes, both dates a month on",
+      "previous": { "startDate": "2026-07-28", "closingDate": "2026-08-27", "dueDate": "2026-09-10" },
+      "expected": { "startDate": "2026-08-28", "closingDate": "2026-09-27", "dueDate": "2026-10-10" }
+    },
+    {
+      "name": "closing on the 31st: starts on the 1st, closes on February's last day",
+      "previous": { "startDate": "2026-01-01", "closingDate": "2026-01-31", "dueDate": "2026-02-10" },
+      "expected": { "startDate": "2026-02-01", "closingDate": "2026-02-28", "dueDate": "2026-03-10" }
+    },
+    {
+      "name": "across the new year",
+      "previous": { "startDate": "2026-11-28", "closingDate": "2026-12-27", "dueDate": "2027-01-08" },
+      "expected": { "startDate": "2026-12-28", "closingDate": "2027-01-27", "dueDate": "2027-02-08" }
+    },
+    {
+      "name": "the statement that closed on the 1st",
+      "previous": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" },
+      "expected": { "startDate": "2026-10-02", "closingDate": "2026-11-01", "dueDate": "2026-11-13" }
+    }
+  ],
+  "firstProposal": [
+    { "name": "this month, closing on its last day, due the 10th of the next", "today": "2026-10-05", "expected": { "startDate": "2026-10-01", "closingDate": "2026-10-31", "dueDate": "2026-11-10" } },
+    { "name": "December: due in January of the next year", "today": "2026-12-15", "expected": { "startDate": "2026-12-01", "closingDate": "2026-12-31", "dueDate": "2027-01-10" } },
+    { "name": "a leap February", "today": "2028-02-10", "expected": { "startDate": "2028-02-01", "closingDate": "2028-02-29", "dueDate": "2028-03-10" } },
+    { "name": "on the month's last day", "today": "2026-02-28", "expected": { "startDate": "2026-02-01", "closingDate": "2026-02-28", "dueDate": "2026-03-10" } }
+  ],
+  "isPastClosing": [
+    { "name": "no statement yet", "today": "2026-10-05", "statement": null, "expected": false },
+    { "name": "on the closing day the statement still takes charges", "today": "2026-10-01", "statement": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" }, "expected": false },
+    { "name": "the day after closing", "today": "2026-10-02", "statement": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" }, "expected": true },
+    { "name": "inside the window", "today": "2026-09-15", "statement": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" }, "expected": false },
+    { "name": "before the window opens", "today": "2026-08-01", "statement": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" }, "expected": false }
+  ],
+  "clampToStatement": [
+    { "name": "no statement: today as it is", "today": "2026-10-05", "statement": null, "expected": "2026-10-05" },
+    { "name": "inside the window: today", "today": "2026-09-15", "statement": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" }, "expected": "2026-09-15" },
+    { "name": "past closing: the closing day", "today": "2026-10-05", "statement": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" }, "expected": "2026-10-01" },
+    { "name": "before the start: the start", "today": "2026-08-01", "statement": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" }, "expected": "2026-08-28" },
+    { "name": "on the start day", "today": "2026-08-28", "statement": { "startDate": "2026-08-28", "closingDate": "2026-10-01", "dueDate": "2026-10-13" }, "expected": "2026-08-28" }
+  ]
+}

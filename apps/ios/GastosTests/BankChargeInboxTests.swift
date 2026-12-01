@@ -2,10 +2,11 @@ import XCTest
 
 /// The 48-hour window a dismissed bank charge can be taken back in.
 ///
-/// The TypeScript twin is tested in apps/web/src/lib/bank-charges.test.ts with
-/// the same cases. No shared JSON vectors here, unlike the period arithmetic
-/// and the matcher: the only thing the two implementations must agree on is the
-/// constant, which the first test pins.
+/// The TypeScript twin is tested in apps/web/src/lib/bank-charges.test.ts. What
+/// the two must agree on — the states and the three lists — is in
+/// shared/bank-charge-inbox-vectors.json, which both run
+/// (testInboxMatchesTheSharedVectors here, bank-charge-inbox-vectors.test.ts
+/// there).
 final class BankChargeInboxTests: XCTestCase {
 
     private let now = Date(timeIntervalSince1970: 1_786_000_000)
@@ -139,6 +140,73 @@ final class BankChargeInboxTests: XCTestCase {
             BankChargeInbox.canUndoFiling(chargeId: nil, charges: charges, now: now),
             "typed, not filed"
         )
+    }
+
+    // MARK: Shared vectors
+
+    func testInboxMatchesTheSharedVectors() throws {
+        struct Vectors: Decodable {
+            struct State: Decodable {
+                let name, now: String
+                let dismissedAt: String?
+                let assigned, pending, expired, recoverable: Bool
+            }
+            struct Charge: Decodable {
+                let id: String
+                let dismissedAt: String?
+                let assigned: Bool
+            }
+            struct Lists: Decodable, Equatable {
+                let pending, dismissed, expired: [String]
+            }
+            struct Partition: Decodable {
+                let name, now: String
+                let charges: [Charge]
+                let expected: Lists
+            }
+            let dismissWindowHours: Double
+            let states: [State]
+            let partitions: [Partition]
+        }
+        let url = try XCTUnwrap(
+            Bundle(for: BankChargeInboxTests.self)
+                .url(forResource: "bank-charge-inbox-vectors", withExtension: "json")
+        )
+        let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+        XCTAssertEqual(BankChargeInbox.dismissWindowHours, vectors.dismissWindowHours)
+
+        let iso = ISO8601DateFormatter()
+        func instant(_ raw: String) throws -> Date { try XCTUnwrap(iso.date(from: raw), raw) }
+        func make(_ id: String, _ dismissedAt: String?, assigned: Bool) throws -> BankCharge {
+            var c = charge(id, dismissedAt: try dismissedAt.map(instant))
+            // The web's `assigned` flag is `assignedAt != nil` here; matching
+            // stamps both fields in the same write.
+            if assigned { c.assignedAt = c.dismissedAt ?? now }
+            return c
+        }
+
+        XCTAssertGreaterThan(vectors.states.count, 2)
+        for v in vectors.states {
+            let c = try make("x", v.dismissedAt, assigned: v.assigned)
+            let at = try instant(v.now)
+            XCTAssertEqual(BankChargeInbox.isPending(c), v.pending, v.name)
+            XCTAssertEqual(BankChargeInbox.isExpired(c, now: at), v.expired, v.name)
+            XCTAssertEqual(BankChargeInbox.isRecoverable(c, now: at), v.recoverable, v.name)
+        }
+
+        XCTAssertGreaterThan(vectors.partitions.count, 2)
+        for v in vectors.partitions {
+            let charges = try v.charges.map { try make($0.id, $0.dismissedAt, assigned: $0.assigned) }
+            let result = BankChargeInbox.partition(charges, now: try instant(v.now))
+            XCTAssertEqual(
+                Vectors.Lists(
+                    pending: result.pending.map(\.id),
+                    dismissed: result.dismissed.map(\.id),
+                    expired: result.expired.map(\.id)
+                ),
+                v.expected, v.name
+            )
+        }
     }
 
     // MARK: Reopening the charge behind a verification

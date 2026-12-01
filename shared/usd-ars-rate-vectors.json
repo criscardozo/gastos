@@ -1,0 +1,118 @@
+{
+  "_comment": "Which USD→ARS rate a card statement is valued at (Tarjetas' peso estimate; displayed only, never stored). A statement already closed (closingDate <= today) asks the history service for its CLOSING day's mayorista rate; the open one, or a closed one the history service says nothing about, asks for TODAY's. A response counts only when its `venta` is a positive number; anything else — no answer, not JSON, a string, zero, null — is no answer. With no answer at all the household's hand-entered `fallback` is used when it is positive (origin manual), and there is no rate when it is not. `responses` maps each URL to the body it answers with (raw text); a URL not listed does not answer. `requests` is every URL asked, in order. Shared because it is implemented twice: Swift (apps/ios/Gastos/Core/UsdArsRate.swift, UsdArsRate.resolve) and TypeScript (apps/web/src/lib/usd-rate.ts, fetchStatementRate + resolveRate); both run every case — apps/ios/GastosTests/CardVectorsTests.swift and apps/web/src/lib/usd-ars-rate-vectors.test.ts. Not covered, because the two cannot be fed it the same way: an HTTP 2xx other than 200 (the web takes it, iOS refuses it). Change the vector first.",
+  "cases": [
+    {
+      "name": "a closed statement is valued at its closing day",
+      "closingDate": "2026-10-01", "today": "2026-10-05", "fallback": 1500,
+      "responses": {
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01": "{\"casa\":\"mayorista\",\"compra\":1508,\"venta\":1517,\"fecha\":\"2026-10-01\"}",
+        "https://dolarapi.com/v1/dolares/mayorista": "{\"casa\":\"mayorista\",\"compra\":1511,\"venta\":1520}"
+      },
+      "requests": ["https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01"],
+      "expected": { "rate": 1517, "origin": "api" }
+    },
+    {
+      "name": "on the closing day itself it has closed",
+      "closingDate": "2026-10-01", "today": "2026-10-01", "fallback": null,
+      "responses": {
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01": "{\"venta\":1517}",
+        "https://dolarapi.com/v1/dolares/mayorista": "{\"venta\":1520}"
+      },
+      "requests": ["https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01"],
+      "expected": { "rate": 1517, "origin": "api" }
+    },
+    {
+      "name": "the open statement is valued at today, without asking the history",
+      "closingDate": "2026-10-29", "today": "2026-10-05", "fallback": 1500,
+      "responses": {
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/29": "{\"venta\":1490}",
+        "https://dolarapi.com/v1/dolares/mayorista": "{\"venta\":1520.5}"
+      },
+      "requests": ["https://dolarapi.com/v1/dolares/mayorista"],
+      "expected": { "rate": 1520.5, "origin": "api" }
+    },
+    {
+      "name": "a closed statement falls back to today when the history does not answer",
+      "closingDate": "2026-10-01", "today": "2026-10-05", "fallback": 1500,
+      "responses": {
+        "https://dolarapi.com/v1/dolares/mayorista": "{\"venta\":1520}"
+      },
+      "requests": [
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01",
+        "https://dolarapi.com/v1/dolares/mayorista"
+      ],
+      "expected": { "rate": 1520, "origin": "api" }
+    },
+    {
+      "name": "a rate given as a string is no rate",
+      "closingDate": "2026-10-01", "today": "2026-10-05", "fallback": null,
+      "responses": {
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01": "{\"venta\":\"1517\"}",
+        "https://dolarapi.com/v1/dolares/mayorista": "{\"venta\":1520}"
+      },
+      "requests": [
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01",
+        "https://dolarapi.com/v1/dolares/mayorista"
+      ],
+      "expected": { "rate": 1520, "origin": "api" }
+    },
+    {
+      "name": "a page that is not JSON is no rate",
+      "closingDate": "2026-10-01", "today": "2026-10-05", "fallback": null,
+      "responses": {
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01": "<html>503</html>",
+        "https://dolarapi.com/v1/dolares/mayorista": "{\"venta\":1520}"
+      },
+      "requests": [
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01",
+        "https://dolarapi.com/v1/dolares/mayorista"
+      ],
+      "expected": { "rate": 1520, "origin": "api" }
+    },
+    {
+      "name": "nothing answers: the hand-entered rate",
+      "closingDate": "2026-10-01", "today": "2026-10-05", "fallback": 1500,
+      "responses": {},
+      "requests": [
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01",
+        "https://dolarapi.com/v1/dolares/mayorista"
+      ],
+      "expected": { "rate": 1500, "origin": "manual" }
+    },
+    {
+      "name": "a zero rate is no rate",
+      "closingDate": "2026-10-29", "today": "2026-10-05", "fallback": 1500,
+      "responses": {
+        "https://dolarapi.com/v1/dolares/mayorista": "{\"venta\":0}"
+      },
+      "requests": ["https://dolarapi.com/v1/dolares/mayorista"],
+      "expected": { "rate": 1500, "origin": "manual" }
+    },
+    {
+      "name": "a null rate is no rate",
+      "closingDate": "2026-10-29", "today": "2026-10-05", "fallback": 1500,
+      "responses": {
+        "https://dolarapi.com/v1/dolares/mayorista": "{\"venta\":null}"
+      },
+      "requests": ["https://dolarapi.com/v1/dolares/mayorista"],
+      "expected": { "rate": 1500, "origin": "manual" }
+    },
+    {
+      "name": "nothing answers and nothing was entered: no rate rather than a made-up one",
+      "closingDate": "2026-10-01", "today": "2026-10-05", "fallback": null,
+      "responses": {},
+      "requests": [
+        "https://api.argentinadatos.com/v1/cotizaciones/dolares/mayorista/2026/10/01",
+        "https://dolarapi.com/v1/dolares/mayorista"
+      ],
+      "expected": null
+    },
+    {
+      "name": "a hand-entered zero is not a rate",
+      "closingDate": "2026-10-29", "today": "2026-10-05", "fallback": 0,
+      "responses": {},
+      "requests": ["https://dolarapi.com/v1/dolares/mayorista"],
+      "expected": null
+    }
+  ]
+}

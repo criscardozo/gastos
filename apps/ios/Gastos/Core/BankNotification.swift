@@ -75,6 +75,7 @@ enum BankNotification {
     /// "7,24" → 724. The bank's shape only — dots for thousands, comma for
     /// decimals — as the Gmail ingestion reads it; anything else is refused
     /// rather than guessed ("63.90" once read as 6390 dollars there).
+    /// shared/usd-amount-vectors.json, which the ingestion's moneyToCents runs too.
     static func usdCents(_ raw: String) -> Int? {
         guard raw.range(of: #"^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$"#, options: .regularExpression) != nil
         else { return nil }

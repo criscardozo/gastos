@@ -1,0 +1,27 @@
+{
+  "_comment": "A USD amount as BBVA writes it, read into integer cents: dots for thousands (groups of exactly three), a comma for at most two decimals, and nothing else. A shape that is not that is REFUSED (null) rather than guessed — \"63.90\" was once read as 6390 dollars. Zero is not an amount. Shared because two readers file the same bank's charges under the same id (bank-charge-id-vectors.json), so they must read the same figure: the BBVA app's notification on iOS (apps/ios/Gastos/Core/BankNotification.swift, BankNotification.usdCents) and the bank's email in the Gmail ingestion (tools/gmail-bank-ingest/parse.js, moneyToCents); both run every case — apps/ios/GastosTests/BankNotificationTests.swift and tools/gmail-bank-ingest/parse.test.js. The web has no reader of this shape. Not covered, because the two disagree on input no bank sends: a whole part too long for a 64-bit integer (twenty digits) is refused by Swift and read as a huge float by the ingestion. Change the vector first.",
+  "cases": [
+    { "name": "the notification's shape", "raw": "7,24", "expected": 724 },
+    { "name": "the email's shape", "raw": "63,90", "expected": 6390 },
+    { "name": "thousands with a dot", "raw": "1.234,56", "expected": 123456 },
+    { "name": "thousands without the dot", "raw": "1234,56", "expected": 123456 },
+    { "name": "millions", "raw": "12.345.678,90", "expected": 1234567890 },
+    { "name": "whole dollars", "raw": "8", "expected": 800 },
+    { "name": "a dot that groups thousands, no decimals", "raw": "1.234", "expected": 123400 },
+    { "name": "one decimal is tens of cents", "raw": "1,5", "expected": 150 },
+    { "name": "a single cent", "raw": "0,01", "expected": 1 },
+    { "name": "leading zeros are harmless", "raw": "007,24", "expected": 724 },
+    { "name": "zero is not an amount", "raw": "0,00", "expected": null },
+    { "name": "plain zero neither", "raw": "0", "expected": null },
+    { "name": "empty", "raw": "", "expected": null },
+    { "name": "not a number", "raw": "abc", "expected": null },
+    { "name": "a dot as the decimal separator is refused, not read as thousands", "raw": "63.90", "expected": null },
+    { "name": "the US shape is refused", "raw": "1,234.56", "expected": null },
+    { "name": "three decimals are refused", "raw": "1,234", "expected": null },
+    { "name": "a trailing comma is refused", "raw": "63,90,", "expected": null },
+    { "name": "a thousands group of two is refused", "raw": "1.23,45", "expected": null },
+    { "name": "no whole part is refused", "raw": ",50", "expected": null },
+    { "name": "a sign is refused", "raw": "-7,24", "expected": null },
+    { "name": "surrounding spaces are refused", "raw": " 7,24", "expected": null }
+  ]
+}

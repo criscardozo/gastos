@@ -17,10 +17,10 @@ import Foundation
 /// Pure: no Firebase, no SwiftUI. `now` is always passed in, never read from the
 /// clock, so every case here is testable.
 ///
-/// The TypeScript twin is `apps/web/src/lib/bank-charges.ts`. Unlike the period
-/// arithmetic and the bank matcher, this pair shares no JSON vectors: "is this
-/// stamp older than 48 hours" has no calendar edge cases for the two to
-/// disagree about — the only thing they must agree on is the constant below.
+/// The TypeScript twin is `apps/web/src/lib/bank-charges.ts`. Both run
+/// shared/bank-charge-inbox-vectors.json (the window, the `>=` edge, which list
+/// a charge is in and in what order) and shared/bank-charge-reopen-vectors.json
+/// (`chargeToReopen`). Change the vector first.
 enum BankChargeInbox {
     /// How long a dismissed charge stays recoverable.
     static let dismissWindowHours: Double = 48

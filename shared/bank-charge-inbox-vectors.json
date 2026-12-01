@@ -1,0 +1,62 @@
+{
+  "_comment": "Which list a bank charge is in (Gastos' bank panel), from its dismissedAt stamp, whether it is assigned (verified an expense) and a fixed `now`. Never dismissed: pending — whatever else it carries. Dismissed dismissWindowHours or more before now: expired, which nobody lists and the sweep deletes (exactly at the limit is OUT, so 'recoverable for 48 hours' is literally true; a stamp in the future never expires). Dismissed inside the window: in Descartados, newest dismissal first — unless it is assigned, which is in no list until the sweep. `states` pins isPending / isExpired / isRecoverable per charge; `partitions` pins the three lists and their order. Times are ISO instants with whole seconds. Shared because it is implemented twice: Swift (apps/ios/Gastos/Core/BankChargeInbox.swift) and TypeScript (apps/web/src/lib/bank-charges.ts isPending/isExpired/isRecoverable/partitionCharges); both run every case — apps/ios/GastosTests/BankChargeInboxTests.swift and apps/web/src/lib/bank-charge-inbox-vectors.test.ts. Which charge a taken-back verification reopens is bank-charge-reopen-vectors.json. No two dismissals in one partition share an instant: tie order is not part of the contract. Change the vector first.",
+  "dismissWindowHours": 48,
+  "states": [
+    { "name": "never dismissed is pending", "now": "2026-12-02T10:00:00Z", "dismissedAt": null, "assigned": false, "pending": true, "expired": false, "recoverable": false },
+    { "name": "an hour after dismissing it can be restored", "now": "2026-12-02T10:00:00Z", "dismissedAt": "2026-12-02T09:00:00Z", "assigned": false, "pending": false, "expired": false, "recoverable": true },
+    { "name": "a second short of 48 hours still can", "now": "2026-12-02T10:00:00Z", "dismissedAt": "2026-11-30T10:00:01Z", "assigned": false, "pending": false, "expired": false, "recoverable": true },
+    { "name": "exactly 48 hours is out", "now": "2026-12-02T10:00:00Z", "dismissedAt": "2026-11-30T10:00:00Z", "assigned": false, "pending": false, "expired": true, "recoverable": false },
+    { "name": "past the window is expired", "now": "2026-12-02T10:00:00Z", "dismissedAt": "2026-11-29T09:00:00Z", "assigned": false, "pending": false, "expired": true, "recoverable": false },
+    { "name": "a stamp from the future never expires", "now": "2026-12-02T10:00:00Z", "dismissedAt": "2026-12-02T12:00:00Z", "assigned": false, "pending": false, "expired": false, "recoverable": true },
+    { "name": "an assigned charge expires on the same clock", "now": "2026-12-02T10:00:00Z", "dismissedAt": "2026-11-29T10:00:00Z", "assigned": true, "pending": false, "expired": true, "recoverable": false }
+  ],
+  "partitions": [
+    {
+      "name": "the three states, nothing lost",
+      "now": "2026-12-02T10:00:00Z",
+      "charges": [
+        { "id": "pending", "dismissedAt": null, "assigned": false },
+        { "id": "fresh", "dismissedAt": "2026-12-02T08:00:00Z", "assigned": false },
+        { "id": "stale", "dismissedAt": "2026-11-29T10:00:00Z", "assigned": false },
+        { "id": "edge", "dismissedAt": "2026-11-30T11:00:00Z", "assigned": false }
+      ],
+      "expected": { "pending": ["pending"], "dismissed": ["fresh", "edge"], "expired": ["stale"] }
+    },
+    {
+      "name": "newest dismissal first",
+      "now": "2026-12-02T10:00:00Z",
+      "charges": [
+        { "id": "old", "dismissedAt": "2026-11-30T18:00:00Z", "assigned": false },
+        { "id": "new", "dismissedAt": "2026-12-02T09:00:00Z", "assigned": false },
+        { "id": "mid", "dismissedAt": "2026-12-01T14:00:00Z", "assigned": false }
+      ],
+      "expected": { "pending": [], "dismissed": ["new", "mid", "old"], "expired": [] }
+    },
+    {
+      "name": "a matched charge is listed nowhere until its window passes",
+      "now": "2026-12-02T10:00:00Z",
+      "charges": [
+        { "id": "matched", "dismissedAt": "2026-12-02T08:00:00Z", "assigned": true },
+        { "id": "old-match", "dismissedAt": "2026-11-29T10:00:00Z", "assigned": true },
+        { "id": "thrown", "dismissedAt": "2026-12-02T07:00:00Z", "assigned": false }
+      ],
+      "expected": { "pending": [], "dismissed": ["thrown"], "expired": ["old-match"] }
+    },
+    {
+      "name": "pending keeps the order it came in",
+      "now": "2026-12-02T10:00:00Z",
+      "charges": [
+        { "id": "b", "dismissedAt": null, "assigned": false },
+        { "id": "a", "dismissedAt": null, "assigned": false },
+        { "id": "c", "dismissedAt": null, "assigned": false }
+      ],
+      "expected": { "pending": ["b", "a", "c"], "dismissed": [], "expired": [] }
+    },
+    {
+      "name": "empty in, empty out",
+      "now": "2026-12-02T10:00:00Z",
+      "charges": [],
+      "expected": { "pending": [], "dismissed": [], "expired": [] }
+    }
+  ]
+}

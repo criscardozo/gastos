@@ -37,10 +37,11 @@ describe("the window", () => {
     // with both suites green and the two clients disagreeing about when a
     // dismissed charge stops being recoverable.
     //
-    // This pair is the one place it matters, because unlike the period
-    // arithmetic and the matcher it shares no JSON vectors — nothing else
-    // couples the two numbers. Same trick `categories.test.ts` uses for the
-    // category cap, which is where the idea came from.
+    // Written when this pair shared no JSON vectors and nothing else coupled
+    // the two numbers. shared/bank-charge-inbox-vectors.json now carries the
+    // window and both suites assert it, so this is a second lock on the same
+    // door — kept because it costs nothing. Same trick `categories.test.ts`
+    // uses for the category cap, which is where the idea came from.
     const swift = readFileSync(
       join(
         import.meta.dirname,

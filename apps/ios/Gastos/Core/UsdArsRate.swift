@@ -15,7 +15,7 @@ import Foundation
 /// today's (dolarapi.com). Never "tarjeta": it has the percepciones baked in.
 /// The measurements behind all of it are in apps/web/src/lib/usd-rate.ts.
 ///
-/// The Swift twin of that file.
+/// The Swift twin of that file; both run shared/usd-ars-rate-vectors.json.
 struct UsdArsRate: Equatable, Sendable {
     let rate: Double
     /// False when this came from the household's hand-entered fallback.
@@ -37,9 +37,10 @@ struct UsdArsRate: Equatable, Sendable {
     static func resolve(
         closingDate: CalendarDate,
         today: CalendarDate,
-        fallback: Double?
+        fallback: Double?,
+        fetch: (URL) async -> Data? = download
     ) async -> UsdArsRate? {
-        if let live = await fetchStatementRate(closingDate: closingDate, today: today) {
+        if let live = await fetchStatementRate(closingDate: closingDate, today: today, fetch: fetch) {
             return live
         }
         if let fallback, fallback > 0 { return UsdArsRate(rate: fallback, fromApi: false) }

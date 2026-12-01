@@ -1,0 +1,69 @@
+{
+  "_comment": "The peso lines a BBVA card statement adds on top of its USD purchases: Comisión Cuenta Full (the fixed fee) and its DB IVA 21% (ROUNDED), then — only when there is digital spend — IIBB PERCEP-CABA 2% and IVA RG 4240 21% on the DIGITAL USD, then DB.RG 5617 30% on ALL the USD; the three percepciones TRUNCATE to the cent. usdToArsCents rounds USD cents × rate to ARS cents. The first two `lines` cases are Cristian's real statements (closing 2026-08-27 and 2026-10-01) and reproduce every line and the balance to the cent. Only label and arsCents are compared: a line's `basis` text depends on each platform's number formatter. Shared because it is implemented twice: Swift (apps/ios/Gastos/Core/CardLogic.swift, CardTaxes) and TypeScript (apps/web/src/lib/card-taxes.ts); both run every case — apps/ios/GastosTests/CardVectorsTests.swift and apps/web/src/lib/card-tax-vectors.test.ts. Change the vector first.",
+  "usdToArsCents": [
+    { "name": "the August statement's whole spend", "usdCents": 53149, "rate": 1514, "expected": 80467586 },
+    { "name": "the August statement's digital spend", "usdCents": 3221, "rate": 1514, "expected": 4876594 },
+    { "name": "a fractional rate lands on a whole cent", "usdCents": 100, "rate": 1000.5, "expected": 100050 },
+    { "name": "a fractional product rounds", "usdCents": 101, "rate": 1000.49, "expected": 101049 },
+    { "name": "nothing is nothing", "usdCents": 0, "rate": 1514, "expected": 0 }
+  ],
+  "lines": [
+    {
+      "name": "the statement closing 2026-08-27, to the cent",
+      "usdCents": 53149, "digitalUsdCents": 3221, "rate": 1514, "commissionArsCents": 4041322,
+      "expected": [
+        { "label": "Comisión Cuenta Full", "arsCents": 4041322 },
+        { "label": "DB IVA 21%", "arsCents": 848678 },
+        { "label": "IIBB PERCEP-CABA 2%", "arsCents": 97531 },
+        { "label": "IVA RG 4240 21%", "arsCents": 1024084 },
+        { "label": "DB.RG 5617 30%", "arsCents": 24140275 }
+      ],
+      "total": 30151890
+    },
+    {
+      "name": "the statement closing 2026-10-01, to the cent",
+      "usdCents": 241204, "digitalUsdCents": 1780, "rate": 1517, "commissionArsCents": 4545455,
+      "expected": [
+        { "label": "Comisión Cuenta Full", "arsCents": 4545455 },
+        { "label": "DB IVA 21%", "arsCents": 954546 },
+        { "label": "IIBB PERCEP-CABA 2%", "arsCents": 54005 },
+        { "label": "IVA RG 4240 21%", "arsCents": 567054 },
+        { "label": "DB.RG 5617 30%", "arsCents": 109771940 }
+      ],
+      "total": 115893000
+    },
+    {
+      "name": "the percepciones truncate rather than round",
+      "usdCents": 101, "digitalUsdCents": 101, "rate": 1000.49, "commissionArsCents": 0,
+      "expected": [
+        { "label": "IIBB PERCEP-CABA 2%", "arsCents": 2020 },
+        { "label": "IVA RG 4240 21%", "arsCents": 21220 },
+        { "label": "DB.RG 5617 30%", "arsCents": 30314 }
+      ],
+      "total": 53554
+    },
+    {
+      "name": "nothing digital: only RG 5617",
+      "usdCents": 12252, "digitalUsdCents": 0, "rate": 1514, "commissionArsCents": 0,
+      "expected": [
+        { "label": "DB.RG 5617 30%", "arsCents": 5564858 }
+      ],
+      "total": 5564858
+    },
+    {
+      "name": "the fee is charged with nothing spent",
+      "usdCents": 0, "digitalUsdCents": 0, "rate": 1514, "commissionArsCents": 4041322,
+      "expected": [
+        { "label": "Comisión Cuenta Full", "arsCents": 4041322 },
+        { "label": "DB IVA 21%", "arsCents": 848678 }
+      ],
+      "total": 4890000
+    },
+    {
+      "name": "a fresh statement says nothing",
+      "usdCents": 0, "digitalUsdCents": 0, "rate": 1514, "commissionArsCents": 0,
+      "expected": [],
+      "total": 0
+    }
+  ]
+}

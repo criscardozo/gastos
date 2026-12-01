@@ -36,6 +36,9 @@
 // and the total to the cent. Three data points for one rule and one for the
 // other; if a future statement disagrees, this comment is where to start.
 //
+// The Swift twin is CardTaxes (apps/ios/Gastos/Core/CardLogic.swift); both run
+// shared/card-tax-vectors.json. Change the vector first.
+//
 // Pure module: no Firebase, no React, no network. The rate comes in as an
 // argument precisely so this can be tested without one.
 

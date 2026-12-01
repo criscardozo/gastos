@@ -11,6 +11,9 @@
 // A charge stores no statement id: it belongs to the statement whose
 // [startDate, closingDate] contains its date, exactly as an expense belongs to
 // the period containing its date. Pure module — no Firebase, no React.
+//
+// The Swift twin is CardLogic (apps/ios/Gastos/Core/CardLogic.swift); both run
+// shared/card-statement-vectors.json. Change the vector first.
 
 import { addDays, daysInMonth } from "./periods";
 
@@ -78,6 +81,35 @@ export function nextStatementProposal(previous: StatementRange): StatementRange 
     startDate: addDays(previous.closingDate, 1),
     closingDate: addMonthsKeepingDay(previous.closingDate, 1),
     dueDate: addMonthsKeepingDay(previous.dueDate, 1),
+  };
+}
+
+/**
+ * Today, pulled inside a statement's window. A charge belongs to whichever
+ * statement contains its date, so a date outside the one on screen would file
+ * the charge somewhere else — it would be saved, and then not be there.
+ */
+export function clampToStatement(today: string, statement: StatementRange | null): string {
+  if (statement === null) return today;
+  if (today < statement.startDate) return statement.startDate;
+  if (today > statement.closingDate) return statement.closingDate;
+  return today;
+}
+
+/**
+ * A first statement has no predecessor to chain from, so today seeds it: this
+ * calendar month, closing on its last day, payable on the 10th of the next.
+ */
+export function firstProposal(today: string): StatementRange {
+  const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  const endOfMonth = daysInMonth(year, month);
+  const closing = `${today.slice(0, 7)}-${String(endOfMonth).padStart(2, "0")}`;
+  const dueMonth = month === 12 ? 1 : month + 1;
+  const dueYear = month === 12 ? year + 1 : year;
+  return {
+    startDate: `${today.slice(0, 7)}-01`,
+    closingDate: closing,
+    dueDate: `${dueYear}-${String(dueMonth).padStart(2, "0")}-10`,
   };
 }
 

@@ -25,6 +25,9 @@
 // Never "tarjeta". That quote already has the percepciones baked in — using it
 // here would charge them twice, once inside the rate and once as the lines this
 // screen adds.
+//
+// The Swift twin is UsdArsRate (apps/ios/Gastos/Core/UsdArsRate.swift); both
+// run shared/usd-ars-rate-vectors.json. Change the vector first.
 
 /** Falls back to this when the network says nothing useful. */
 export interface RateSource {

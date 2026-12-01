@@ -130,4 +130,26 @@ final class BankNotificationTests: XCTestCase {
             )
         }
     }
+
+    /// The Gmail ingestion's moneyToCents runs the same file: both file the
+    /// same bank's charges under the same id, so they must read the same figure.
+    func testUsdAmountsMatchTheSharedVectors() throws {
+        struct Vectors: Decodable {
+            struct Case: Decodable {
+                let name: String
+                let raw: String
+                let expected: Int?
+            }
+            let cases: [Case]
+        }
+        let url = try XCTUnwrap(
+            Bundle(for: BankNotificationTests.self)
+                .url(forResource: "usd-amount-vectors", withExtension: "json")
+        )
+        let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+        XCTAssertGreaterThan(vectors.cases.count, 2)
+        for c in vectors.cases {
+            XCTAssertEqual(BankNotification.usdCents(c.raw), c.expected, c.name)
+        }
+    }
 }

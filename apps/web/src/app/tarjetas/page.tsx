@@ -44,41 +44,15 @@ import { formatUsd } from "@/lib/money";
 import { capitaliseFirst, formatLongDate, formatShortDate } from "@/lib/dates";
 import {
   CARD_BRANDS,
+  clampToStatement,
   digitalUsdCents,
+  firstProposal,
   isPastClosing,
   nextStatementProposal,
   statementTotalUsdCents,
   totalsByCard,
-  type StatementRange,
 } from "@/lib/statements";
 import { displayMerchant } from "@/lib/merchant-name";
-import { daysInMonth } from "@/lib/periods";
-
-/**
- * Today, pulled inside a statement's window. A charge belongs to whichever
- * statement contains its date, so a date outside the one on screen would file
- * the charge somewhere else — it would be saved, and then not be there.
- */
-function clampToStatement(today: string, statement: StatementRange | null): string {
-  if (statement === null) return today;
-  if (today < statement.startDate) return statement.startDate;
-  if (today > statement.closingDate) return statement.closingDate;
-  return today;
-}
-
-/** A first statement has no predecessor to chain from, so today seeds it. */
-function firstProposal(today: string): StatementRange {
-  const [year, month] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
-  const endOfMonth = daysInMonth(year, month);
-  const closing = `${today.slice(0, 7)}-${String(endOfMonth).padStart(2, "0")}`;
-  const dueMonth = month === 12 ? 1 : month + 1;
-  const dueYear = month === 12 ? year + 1 : year;
-  return {
-    startDate: `${today.slice(0, 7)}-01`,
-    closingDate: closing,
-    dueDate: `${dueYear}-${String(dueMonth).padStart(2, "0")}-10`,
-  };
-}
 
 /**
  * Which statement this device has already offered to reconcile.

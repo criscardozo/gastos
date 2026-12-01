@@ -240,3 +240,23 @@ describe("neighbourChargeIds (shared/bank-charge-id-vectors.json)", () => {
     expect(wrong).toEqual([]);
   });
 });
+
+// The iOS notification reader (BankNotification.usdCents) runs the same file:
+// both file the same bank's charges under the same id, so they must read the
+// same figure.
+describe("moneyToCents (shared/usd-amount-vectors.json)", () => {
+  const vectors = JSON.parse(
+    readFileSync(
+      fileURLToPath(new URL("../../shared/usd-amount-vectors.json", import.meta.url)),
+      "utf-8",
+    ),
+  );
+
+  it("runs every case, and there are cases to run", () => {
+    expect(vectors.cases.length).toBeGreaterThan(2);
+    const wrong = vectors.cases
+      .map((c) => [c.name, moneyToCents(c.raw), c.expected])
+      .filter(([, got, expected]) => got !== expected);
+    expect(wrong).toEqual([]);
+  });
+});

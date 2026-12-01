@@ -82,6 +82,9 @@ var NAMED_ENTITIES = {
  * Only that shape. It used to strip every dot and read the rest, so "63.90"
  * became 6390 DOLLARS. An amount written any other way is null, which the
  * caller reports as a purchase it could not read rather than guessing.
+ *
+ * shared/usd-amount-vectors.json, which the iOS notification reader
+ * (BankNotification.usdCents) runs too: both feed the same charge id.
  */
 function moneyToCents(raw) {
   var s = String(raw);

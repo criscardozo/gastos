@@ -3,7 +3,8 @@ import Foundation
 // MARK: - CardLogic
 // Credit-card statements and the peso taxes they carry. NO Firebase here.
 //
-// The Swift twin of apps/web/src/lib/statements.ts and card-taxes.ts.
+// The Swift twin of apps/web/src/lib/statements.ts and card-taxes.ts; both
+// sides run shared/card-statement-vectors.json and card-tax-vectors.json.
 //
 // A statement is a window with two dates that mean different things — the
 // CLOSING date is the last day a charge enters it, the DUE date is the last day
