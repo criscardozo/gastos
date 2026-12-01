@@ -26,7 +26,8 @@
 // taken in the last 24 hours (`pnpm backup`). It used to delete on the flag
 // alone, and `--help` ran the production read too.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { recentProductionBackup } from "./lib/backups.mjs";
 import { createInterface } from "node:readline";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,14 +62,7 @@ function nextDay(date) {
 
 /** The newest production backup in backups/, if one is under a day old. */
 function recentBackup() {
-  const dir = join(repoRoot, "backups");
-  if (!existsSync(dir)) return null;
-  const fresh = readdirSync(dir)
-    .filter((f) => f.endsWith(".json") && f.includes("production"))
-    .map((f) => ({ f, at: statSync(join(dir, f)).mtimeMs }))
-    .filter(({ at }) => Date.now() - at < 24 * 3_600_000)
-    .sort((a, b) => b.at - a.at);
-  return fresh[0]?.f ?? null;
+  return recentProductionBackup(join(repoRoot, "backups"), 24 * 3_600_000);
 }
 
 async function confirmFix() {

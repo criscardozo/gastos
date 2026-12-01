@@ -19,7 +19,8 @@
 // and optionally restore.legacyIsoTimestamps.
 
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 import { loadFirebaseAdmin } from "./lib/admin.mjs";
 import { loadProject } from "./lib/project.mjs";
@@ -27,6 +28,9 @@ import { loadServiceAccount } from "./lib/credentials.mjs";
 import { createCodec } from "./lib/dump.mjs";
 import { emulatorHost, isLocal } from "./lib/emulator.mjs";
 import { ScriptError, run } from "./lib/errors.mjs";
+import { recentProductionBackup } from "./lib/backups.mjs";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 function readDump(file) {
   if (!existsSync(file)) throw new ScriptError(`No such dump: ${file}`);
@@ -108,6 +112,17 @@ async function main() {
     if (emulator !== undefined && emulator !== "") {
       throw new ScriptError(
         "FIRESTORE_EMULATOR_HOST is set and --production was passed. Pick one.",
+      );
+    }
+    // What is in production now goes to disk first, the same rule as
+    // check-periods --fix: a restore overwrites, and the state it overwrites
+    // is the one thing nobody can get back afterwards. Under an hour, and not
+    // the file being restored.
+    if (recentProductionBackup(join(repoRoot, "backups"), 3_600_000, { except: file }) === null) {
+      throw new ScriptError(
+        "--production overwrites production: take a backup of it first (pnpm backup).\n" +
+          "  No production backup under an hour old in backups/, other than the\n" +
+          "  file being restored. Nothing was written.",
       );
     }
     // The confirmation is a person typing the project id. With no terminal
