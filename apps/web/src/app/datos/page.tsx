@@ -12,6 +12,7 @@
 // Reads are one-shot and date-bounded (getDocs, not a live listener — this is a
 // page you visit, not one you live in).
 
+import { DateInput } from "@/components/ui/date-input";
 import { useMemo, useState } from "react";
 import { Reckonings, useReckonings } from "@/components/reckonings";
 import { useTranslations } from "next-intl";
@@ -392,22 +393,20 @@ export default function DataPage() {
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-[13px] font-semibold text-ink-2">
             {t("from")}
-            <input
-              type="date"
+            <DateInput
               value={customFrom}
-              onChange={(e) => setCustomFrom(e.target.value)}
+              onChange={(value) => setCustomFrom(value)}
               aria-label={t("from")}
-              className="cursor-pointer rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"
+              className="rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"
             />
           </label>
           <label className="flex items-center gap-2 text-[13px] font-semibold text-ink-2">
             {t("to")}
-            <input
-              type="date"
+            <DateInput
               value={customTo}
-              onChange={(e) => setCustomTo(e.target.value)}
+              onChange={(value) => setCustomTo(value)}
               aria-label={t("to")}
-              className="cursor-pointer rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"
+              className="rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"
             />
           </label>
         </div>

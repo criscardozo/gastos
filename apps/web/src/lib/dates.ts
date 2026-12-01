@@ -149,3 +149,46 @@ export function formatLongDateInYear(
 ): string {
   return withYearIfNotThis(formatLongDate(date, locale), date, today);
 }
+
+/**
+ * "2026-12-30" → "30/12/2026", for the date fields.
+ *
+ * Day first whatever the browser's language: the household is in Australia and
+ * reads dates day-first, and a native `<input type="date">` follows the
+ * BROWSER's locale rather than the page's `lang`, so on an en-US browser it
+ * read "12/30/2026" (Cristian, 1/12/2026). See components/ui/date-input.tsx.
+ */
+export function formatDayMonthYear(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return match === null ? "" : `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+/**
+ * "30/12/2026" → "2026-12-30"; null unless it is a real calendar day.
+ * Day and month may have one digit ("3/1/2027"); the year needs four.
+ */
+export function parseDayMonthYear(text: string): string | null {
+  const match = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(text);
+  if (match === null) return null;
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${match[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/**
+ * What the field shows while typing: digits only, slashes put in as the day
+ * and month fill, never more than DD/MM/YYYY.
+ */
+export function maskDayMonthYear(typed: string): string {
+  const digits = typed.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}

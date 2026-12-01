@@ -19,6 +19,7 @@
 // that way it CAN be closed, because nobody was asked anything. Mirrors the iOS
 // NewPeriodScreen.
 
+import { DateInput } from "@/components/ui/date-input";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -252,12 +253,11 @@ export function StartPeriodScreen({
               <span className="text-[11.5px] font-bold uppercase tracking-[0.06em] text-ink-3">
                 {t("stretchUntil")}
               </span>
-              <input
-                type="date"
+              <DateInput
                 value={stretchTo}
                 min={stretchMin}
                 max={stretchMax}
-                onChange={(event) => setStretchTo(event.target.value)}
+                onChange={(value) => setStretchTo(value)}
                 className="h-14 rounded-[18px] border border-line bg-surface px-4 text-base font-semibold text-ink"
               />
             </label>

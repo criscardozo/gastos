@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   capitaliseFirst,
   formatDayHeading,
+  formatDayMonthYear,
   formatLongDate,
   formatMonthLabel,
   formatPeriodRange,
   formatShortDate,
+  maskDayMonthYear,
+  parseDayMonthYear,
 } from "./dates";
 
 describe("formatPeriodRange", () => {
@@ -80,5 +83,32 @@ describe("formatMonthLabel", () => {
     expect(formatMonthLabel("2026-08-01", "es")).toBe("Agosto 2026");
     expect(formatMonthLabel("2026-08-01", "en")).toBe("August 2026");
     expect(formatMonthLabel("2025-12-31", "es")).toBe("Diciembre 2025");
+  });
+});
+
+describe("day-first date fields", () => {
+  it("shows a stored date day first", () => {
+    expect(formatDayMonthYear("2026-12-30")).toBe("30/12/2026");
+    expect(formatDayMonthYear("")).toBe("");
+  });
+
+  it("reads what was typed back into the stored shape", () => {
+    expect(parseDayMonthYear("30/12/2026")).toBe("2026-12-30");
+    expect(parseDayMonthYear("3/1/2027")).toBe("2027-01-03");
+  });
+
+  it("refuses what is not a real day, rather than rolling it over", () => {
+    expect(parseDayMonthYear("31/02/2026")).toBeNull();
+    expect(parseDayMonthYear("12/30/2026")).toBeNull(); // the US order
+    expect(parseDayMonthYear("29/02/2028")).toBe("2028-02-29");
+    expect(parseDayMonthYear("30/12/26")).toBeNull();
+    expect(parseDayMonthYear("")).toBeNull();
+  });
+
+  it("puts the slashes in while typing", () => {
+    expect(maskDayMonthYear("3")).toBe("3");
+    expect(maskDayMonthYear("301")).toBe("30/1");
+    expect(maskDayMonthYear("30122026")).toBe("30/12/2026");
+    expect(maskDayMonthYear("30/12/2026999")).toBe("30/12/2026");
   });
 });

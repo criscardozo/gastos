@@ -18,6 +18,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 
+/** The date fields read and take DD/MM/YYYY whatever the browser's language
+ * (components/ui/date-input.tsx), so a test's ISO date is typed day first. */
+function dmy(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
 declare global {
   interface Window {
     __devSignIn?: (name?: string, email?: string) => Promise<unknown>;
@@ -758,7 +765,7 @@ test("a period can be stretched so the next one starts later", async ({
   // Nothing is offered before the date is a real one: the box opens on the
   // earliest date that is a stretch at all.
   await expect(page.getByRole("button", { name: /Estirar el período/ })).toBeEnabled();
-  await page.getByLabel("Hasta cuándo").fill(stretchedEnd);
+  await page.getByLabel("Hasta cuándo").fill(dmy(stretchedEnd));
   // The consequence is stated as the day the NEXT period starts, because that
   // is the whole point of doing this.
   await expect(page.getByText(/días más · el próximo período arranca el/)).toBeVisible();
@@ -1879,8 +1886,8 @@ test("services and card statements keep their own books", async ({ page }) => {
   const due2 = sydney(3, 7);
 
   await page.getByRole("button", { name: "Abrir el primer resumen" }).click();
-  await page.getByLabel("Cierre").fill(closing1);
-  await page.getByLabel("Vencimiento").fill(due1);
+  await page.getByLabel("Cierre").fill(dmy(closing1));
+  await page.getByLabel("Vencimiento").fill(dmy(due1));
   await page.getByRole("button", { name: "Abrir resumen" }).click();
   await expect(page.getByText("Resumen actual")).toBeVisible();
 
@@ -1897,8 +1904,8 @@ test("services and card statements keep their own books", async ({ page }) => {
   // their day of the month, and the window starts the day after — so no charge
   // can fall between two statements.
   await page.getByRole("button", { name: "Cerrar y abrir el próximo" }).click();
-  await expect(page.getByLabel("Cierre")).toHaveValue(closing2);
-  await expect(page.getByLabel("Vencimiento")).toHaveValue(due2);
+  await expect(page.getByLabel("Cierre")).toHaveValue(dmy(closing2));
+  await expect(page.getByLabel("Vencimiento")).toHaveValue(dmy(due2));
   // Carrying the unchecked charges over is offered and ON by default; untick it
   // here, because what this test pins down is the property underneath — a
   // charge sits in the window its DATE falls in, and nothing else moves it.
@@ -2099,8 +2106,8 @@ test("a statement estimates its taxes in pesos, and says when it has closed", as
   // Closes far enough ahead that today cannot be past it, whenever the suite
   // happens to run.
   await page.getByRole("button", { name: "Cerrar y abrir el próximo" }).click();
-  await page.getByLabel("Cierre").fill("2099-12-27");
-  await page.getByLabel("Vencimiento").fill("2100-01-07");
+  await page.getByLabel("Cierre").fill("27/12/2099");
+  await page.getByLabel("Vencimiento").fill("07/01/2100");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Cerrar y abrir el próximo" }).click();
   await page.getByRole("button", { name: "Sí, cerrar y abrir" }).click();
@@ -2223,8 +2230,8 @@ test("a statement estimates its taxes in pesos, and says when it has closed", as
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Cerrar y abrir el próximo" }).click();
-  await page.getByLabel("Cierre").fill("2100-01-27");
-  await page.getByLabel("Vencimiento").fill("2100-02-07");
+  await page.getByLabel("Cierre").fill("27/01/2100");
+  await page.getByLabel("Vencimiento").fill("07/02/2100");
   const closing = page.getByRole("dialog");
   await expect(closing.getByRole("checkbox")).toBeChecked();
   await expect(

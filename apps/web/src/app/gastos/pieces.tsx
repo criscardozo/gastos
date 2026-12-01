@@ -10,6 +10,7 @@
  * pill's markup to reach the logic. Nothing here changed.
  */
 
+import { DateInput } from "@/components/ui/date-input";
 import { useId, useMemo, type ChangeEvent, type ReactNode } from "react";
 import { isArchived } from "@/lib/categories";
 import { useTranslations } from "next-intl";
@@ -158,14 +159,13 @@ export function ExpenseFormFields({
           ))}
         </datalist>
       )}
-      <input
-        type="date"
+      <DateInput
         value={form.date}
-        onChange={(e) => {
-          if (e.target.value !== "") setForm({ ...form, date: e.target.value });
+        onChange={(value) => {
+          if (value !== "") setForm({ ...form, date: value });
         }}
         aria-label={tA11y("date")}
-        className="cursor-pointer rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"
+        className="rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"
       />
     </>
   );

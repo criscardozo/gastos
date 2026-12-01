@@ -8,6 +8,7 @@
 // No new business logic: amounts go through the same helpers the rest of the
 // app uses.
 
+import { DateInput } from "@/components/ui/date-input";
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -229,14 +230,13 @@ export default function QuickEntryPage() {
             ? t("today")
             : formatShortDate(effectiveDate, locale)}
         </span>
-        <input
-          type="date"
+        <DateInput
           value={effectiveDate}
-          onChange={(e) => {
-            if (e.target.value !== "") setDate(e.target.value);
+          onChange={(value) => {
+            if (value !== "") setDate(value);
           }}
           aria-label={tA11y("date")}
-          className="cursor-pointer rounded-[10px] border border-pill bg-bg px-2.5 py-1.5 text-[13px] font-semibold text-ink"
+          className="rounded-[10px] border border-pill bg-bg px-2.5 py-1.5 text-[13px] font-semibold text-ink"
         />
       </div>
 

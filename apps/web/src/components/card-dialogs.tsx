@@ -4,6 +4,7 @@
 // a statement, and one for checking a closed statement off against the paper
 // one the bank sends.
 
+import { DateInput } from "@/components/ui/date-input";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -281,10 +282,9 @@ export function CardChargeDialog({
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="section-label">{t("date")}</span>
-            <input
-              type="date"
+            <DateInput
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(value) => setDate(value)}
               className={FIELD}
             />
           </label>
@@ -458,10 +458,9 @@ export function StatementDatesDialog({
 
         <label className="flex flex-col gap-1.5">
           <span className="section-label">{t("closingDate")}</span>
-          <input
-            type="date"
+          <DateInput
             value={closingDate}
-            onChange={(e) => editDate(setClosingDate)(e.target.value)}
+            onChange={(value) => editDate(setClosingDate)(value)}
             className={FIELD}
           />
           <span className="text-[11.5px] text-ink-3">{t("closingDateHelp")}</span>
@@ -469,10 +468,9 @@ export function StatementDatesDialog({
 
         <label className="flex flex-col gap-1.5">
           <span className="section-label">{t("dueDate")}</span>
-          <input
-            type="date"
+          <DateInput
             value={dueDate}
-            onChange={(e) => editDate(setDueDate)(e.target.value)}
+            onChange={(value) => editDate(setDueDate)(value)}
             className={FIELD}
           />
           <span className="text-[11.5px] text-ink-3">{t("dueDateHelp")}</span>

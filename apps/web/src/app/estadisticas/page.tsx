@@ -7,6 +7,7 @@
 // in lib/stats.ts. Charts are divs and hand-written SVG: no charting library,
 // same rule as the dashboard's trend bars.
 
+import { DateInput } from "@/components/ui/date-input";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -254,19 +255,17 @@ export default function StatsPage() {
         />
         {preset === "custom" && (
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
+            <DateInput
               value={customFrom}
-              onChange={(e) => setCustomFrom(e.target.value)}
+              onChange={(value) => setCustomFrom(value)}
               aria-label={t("from")}
-              className="cursor-pointer rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13px] font-semibold text-ink"
+              className="rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13px] font-semibold text-ink"
             />
-            <input
-              type="date"
+            <DateInput
               value={customTo}
-              onChange={(e) => setCustomTo(e.target.value)}
+              onChange={(value) => setCustomTo(value)}
               aria-label={t("to")}
-              className="cursor-pointer rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13px] font-semibold text-ink"
+              className="rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13px] font-semibold text-ink"
             />
           </div>
         )}
