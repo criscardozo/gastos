@@ -161,6 +161,11 @@ final class AppModel {
     /// the first screen is the one you actually came to read.
     var selectedTab: MainTab = AppModel.tabFromLaunchArgument ?? .summary
 
+    /// What is pushed on Resumen's stack. Held here so a launch argument (and,
+    /// one day, a link) can open Servicios or the past periods, which left the
+    /// tab bar in 1.15 and with it the only way `-gd-tab` had to reach them.
+    var summaryPath: [SummaryLink] = AppModel.summaryPathFromLaunchArgument
+
     /// Which tab a debug build was launched onto (`-gd-tab cards`).
     ///
     /// Only exists so that a screen behind the tab bar can be photographed at
@@ -183,10 +188,28 @@ final class AppModel {
         case "history": return .history
         case "cards": return .cards
         case "settings": return .settings
+        case "services", "pastPeriods": return .summary
         default: return nil
         }
         #else
         return nil
+        #endif
+    }
+
+    /// `-gd-tab services` / `-gd-tab pastPeriods`: Resumen with that screen
+    /// pushed. DEBUG only, like the tab itself.
+    private static var summaryPathFromLaunchArgument: [SummaryLink] {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-gd-tab"), index + 1 < arguments.count
+        else { return [] }
+        switch arguments[index + 1] {
+        case "services": return [.services]
+        case "pastPeriods": return [.pastPeriods]
+        default: return []
+        }
+        #else
+        return []
         #endif
     }
 
@@ -217,6 +240,16 @@ final class AppModel {
     /// exactly one AppModel (created in GastosApp.init).
     private(set) static weak var shared: AppModel?
 
+    /// Requests that arrived before `start()` set `shared`: a notification
+    /// tap, a Back Tap or a Shortcut that LAUNCHED the app can be delivered
+    /// before the first view appears, and `shared?.…` dropped them silently
+    /// (2026-12-01 review, IOS-8). Applied in order once the model starts.
+    private static var pendingRequests: [(AppModel) -> Void] = []
+
+    private static func whenReady(_ request: @escaping (AppModel) -> Void) {
+        if let shared { request(shared) } else { pendingRequests.append(request) }
+    }
+
     /// Open quick entry over whatever is on screen (Back Tap / Shortcuts /
     /// the Control / the widget / gastos://nuevo).
     ///
@@ -224,7 +257,7 @@ final class AppModel {
     /// go and left you there after saving. A sheet returns you to where you
     /// were, which is the whole point.
     static func requestQuickEntry() {
-        shared?.showQuickEntry = true
+        whenReady { $0.showQuickEntry = true }
     }
 
     /// Set by `gastos://cargos`; Historial opens the sheet and clears it.
@@ -233,18 +266,20 @@ final class AppModel {
     /// Jump straight to the bank charges waiting to be matched
     /// (gastos://cargos — handy as a Shortcut when the email arrives).
     static func requestBankCharges() {
-        shared?.selectedTab = .history
-        shared?.openBankChargesRequest = true
+        whenReady {
+            $0.selectedTab = .history
+            $0.openBankChargesRequest = true
+        }
     }
 
     /// Jump to the history tab (gastos://historial).
     static func requestHistory() {
-        shared?.selectedTab = .history
+        whenReady { $0.selectedTab = .history }
     }
 
     /// Jump to Tarjetas — where a tapped credit-card charge alert lands.
     static func requestCards() {
-        shared?.selectedTab = .cards
+        whenReady { $0.selectedTab = .cards }
     }
 
     /// Hands BankAlerts what this session had on screen, so the background
@@ -408,6 +443,9 @@ final class AppModel {
 
     func start() {
         AppModel.shared = self
+        let pending = AppModel.pendingRequests
+        AppModel.pendingRequests = []
+        for request in pending { request(self) }
         // Writes that never go through this model (expenses are fire-and-forget
         // in the service) report here too.
         firestore.onWriteRejected = { [weak self] error in
@@ -612,6 +650,20 @@ final class AppModel {
 
     // MARK: Expense listeners (ALWAYS bounded by date range)
 
+    /// The current period's listener errored, and Firestore does not restart
+    /// one that has. Forget its range, so the next refresh attaches a new one,
+    /// and ask for that refresh in 30 seconds — the listener used to stay dead
+    /// until the period changed or the app restarted.
+    private func currentExpensesListenerFailed() {
+        currentExpensesListener?.remove()
+        currentExpensesListener = nil
+        currentListenerRange = nil
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            self?.refreshExpenseListeners()
+        }
+    }
+
     private func refreshExpenseListeners() {
         guard let householdId = attachedHouseholdId else { return }
 
@@ -624,7 +676,8 @@ final class AppModel {
                 currentExpensesListener = firestore.listenExpenses(
                     householdId: householdId,
                     startDate: range.0,
-                    endDate: range.1
+                    endDate: range.1,
+                    onError: { [weak self] in self?.currentExpensesListenerFailed() }
                 ) { [weak self] items in
                     guard let self else { return }
                     self.currentExpenses = items.sorted {
@@ -847,6 +900,11 @@ final class AppModel {
     func signOut() {
         try? auth.signOut()
         attachedHouseholdId = nil
+        // The watch queue lives in global defaults, not per account: left in
+        // place, expenses queued under this account would be written into
+        // whichever household signs in next (2026-12-01 review).
+        UserDefaults.standard.removeObject(forKey: Self.watchPendingKey)
+        UserDefaults.standard.removeObject(forKey: Self.watchProcessedKey)
     }
 
     // MARK: Onboarding actions

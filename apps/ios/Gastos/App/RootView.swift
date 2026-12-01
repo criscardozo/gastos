@@ -111,35 +111,27 @@ extension AppModel.AppearanceMode {
     }
 }
 
-/// Nuevo gasto / Resumen / Historial / Más.
+/// Resumen / Gastos / Tarjetas / Ajustes.
 ///
-/// Four tabs, and the fourth is a menu. The three that carry the bar are the
-/// ones used every day; Servicios, Tarjetas and Ajustes are consulted about
-/// once a month and would only shrink the targets that matter if they sat
-/// beside them. A hand-built menu rather than SwiftUI's automatic "More" —
-/// that one appears past five tabs, is a plain system table, and cannot be
-/// dressed in this app's own design.
+/// Four tabs, each a place you look at. Loading an expense is not one of
+/// them (see below), and the screens consulted once a month hang off the
+/// tabs instead of taking a slot: Servicios and Períodos anteriores are
+/// pushed from the foot of Resumen (since 1/11/2026). The tab that reads
+/// "Gastos" is HistoryView, the old Historial.
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var model = model
         let l10n = model.l10n
-        // Four destinations and no "Nuevo".
-        //
-        // Loading an expense is an action, not a place, so it lives as a
-        // button on the two screens you would be looking at when you need it
-        // — and reachable from anywhere else through Back Tap, a Shortcut, the
-        // Control or the widget. What the bar carries instead is the five
-        // things you can be looking AT, which is what a tab bar is for.
-        //
-        // The old Más menu is gone with it: with entry out of the bar there
-        // was room for the three screens it held, and a menu whose every row
-        // is now a tab is a menu with nothing left to do.
+        // No "Nuevo" tab: loading an expense is an action, not a place, so it
+        // lives as a button on the two screens you would be looking at when
+        // you need it — and reachable from anywhere else through Back Tap, a
+        // Shortcut, the Control or the widget.
         TabView(selection: $model.selectedTab) {
             // A stack of its own since 1/11/2026: Períodos anteriores and
             // Servicios are pushed from the foot of Resumen.
-            NavigationStack { SummaryView() }
+            NavigationStack(path: $model.summaryPath) { SummaryView() }
                 .tabItem {
                     Label(l10n.t("tab.summary"), systemImage: "chart.pie.fill")
                 }
@@ -149,9 +141,7 @@ struct MainTabView: View {
                     Label(l10n.t("tab.history"), systemImage: "list.bullet.rectangle.fill")
                 }
                 .tag(AppModel.MainTab.history)
-            // These were pushed from Más and still set navigation titles, so
-            // each brings its own stack. Servicios left the bar on 1/11/2026
-            // for a button on Resumen.
+            // Each sets its own navigation title, so each brings its own stack.
             NavigationStack { CardsView() }
                 .tabItem {
                     Label(l10n.t("tab.cards"), systemImage: "creditcard.fill")

@@ -167,6 +167,7 @@ final class FirestoreService {
         householdId: String,
         startDate: String,
         endDate: String,
+        onError: (() -> Void)? = nil,
         onChange: @escaping ([ExpenseItem]) -> Void
     ) -> ListenerRegistration {
         db.collection("households").document(householdId)
@@ -178,8 +179,14 @@ final class FirestoreService {
                 // with no spending looks like, so a refused read renders as a
                 // perfectly plausible week and nothing anywhere says otherwise.
                 if let error { self?.reportListen("expenses", error) }
+                // A listener that errors is finished. Handing on an empty list
+                // made a failed read look like a week with no spending — and
+                // the widget and the watch then showed the whole budget left
+                // (2026-12-01 review, IOS-9). Keep what was last read, and let
+                // the owner listen again. Callers that pass no onError keep
+                // the old behaviour.
                 guard let snapshot else {
-                    onChange([])
+                    if let onError { onError() } else { onChange([]) }
                     return
                 }
                 let items: [ExpenseItem] = snapshot.documents.compactMap { doc in

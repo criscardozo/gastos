@@ -177,7 +177,11 @@ struct HistoryView: View {
             }
         }
         // gastos://cargos lands here.
-        .onChange(of: model.openBankChargesRequest) { _, requested in
+        // `initial: true`: on a cold launch the request is set before this
+        // screen exists, so a plain onChange never saw it change, and the
+        // flag stayed true — every later link then set it to the value it
+        // already had and nothing ran (2026-12-01 review, IOS-7).
+        .onChange(of: model.openBankChargesRequest, initial: true) { _, requested in
             guard requested else { return }
             // There is no sheet to open — the charges are rows on this screen,
             // so arriving here IS the answer. What it does do is undo a fold:
