@@ -44,6 +44,13 @@
 var DEFAULT_QUERY =
   'from:alertas@infomistarjetas.com subject:"Novedades de tus transacciones"';
 var DEFAULT_LOOKBACK_DAYS = 7;
+
+/**
+ * The date of this code, written into the heartbeat. Pasted by hand into Apps
+ * Script, the script could be any version: this says which one is running.
+ * Change it with every edit to this file, parse.js, config.js or ping.js.
+ */
+var INGEST_VERSION = "2026-12-02";
 var SEEN_PROPERTY = "processedMessageIds";
 /** Enough ids to cover the lookback window many times over. */
 var SEEN_LIMIT = 400;
@@ -202,8 +209,8 @@ function runLocked() {
  * households/{id}/ingestStatus/latest — when this run finished, and what it
  * filed. A separate document, not a field on the household: a write every 15
  * minutes there would wake both apps' household listeners 96 times a day.
- * Written whole (PATCH with no mask replaces the document), on purpose: the
- * two fields are the whole record and nothing else belongs in it.
+ * Written whole (PATCH with no mask replaces the document), on purpose: these
+ * fields are the whole record and nothing else belongs in it.
  */
 function writeIngestStatus(config, token, imported) {
   var url =
@@ -220,6 +227,7 @@ function writeIngestStatus(config, token, imported) {
       fields: {
         ranAt: { timestampValue: new Date().toISOString() },
         imported: { integerValue: String(imported) },
+        version: { stringValue: INGEST_VERSION },
       },
     }),
     muteHttpExceptions: true,

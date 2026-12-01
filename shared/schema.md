@@ -348,6 +348,7 @@ what lets the apps say so.
 |---|---|---|
 | `ranAt` | timestamp | When the last run FINISHED, written at its end. A run that dies half way does not write it, which is the point |
 | `imported` | int | How many charges that run filed. Informational |
+| `version` | string | `INGEST_VERSION` in Code.gs, the date of the code that ran. The script is pasted into Apps Script by hand, so this is the only way to tell which code is actually live. Informational; absent before 2026-12-02 |
 
 **Who writes this.** Only the ingestion, with the same service-account key as
 `bankCharges` (rules do not apply to it). Read-only from every client: a member
