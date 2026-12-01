@@ -103,6 +103,13 @@ export function BankChargesPanel({
   ).services;
   /** Manual overrides, charge id → expense id ("" = none chosen). */
   const [choice, setChoice] = useState<Record<string, string>>({});
+  /**
+   * Rows without a suggestion whose picker somebody has opened. Closed, such a
+   * row is only "Crear gasto" and "Descartar": a picker preset to nothing next
+   * to an "Asignar" that cannot be pressed was two controls saying nothing,
+   * on every row the matcher had no answer for.
+   */
+  const [picking, setPicking] = useState<ReadonlySet<string>>(new Set());
 
   // Only what could be an EXPENSE: the debit card's charges, plus anything the
   // household has not identified — a charge nobody claims must never vanish, so
@@ -303,6 +310,7 @@ export function BankChargesPanel({
         <div className="flex flex-col divide-y divide-soft border-t border-soft">
           {suggestions.map(({ charge, expenseId, score, impliedRate }) => {
             const chosen = chosenFor(charge.id, expenseId);
+            const showPicker = expenseId !== null || picking.has(charge.id);
             return (
               <div
                 key={charge.id}
@@ -319,6 +327,7 @@ export function BankChargesPanel({
                   </span>
                 </div>
 
+                {showPicker && (
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <select
                     value={chosen}
@@ -326,7 +335,10 @@ export function BankChargesPanel({
                     onChange={(event) =>
                       setChoice({ ...choice, [charge.id]: event.target.value })
                     }
-                    className="max-w-[260px] cursor-pointer truncate rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13px] font-semibold text-ink"
+                    // Focused when it appears: the click that revealed it said
+                    // "I want to pick", so the next key should do that.
+                    autoFocus={expenseId === null}
+                    className="max-w-[260px] cursor-pointer truncate rounded-[10px] border border-pill bg-bg py-2 pr-8 pl-2.5 text-[13px] font-semibold text-ink"
                   >
                     <option value="">{t("none")}</option>
                     {unverified.map((e) => (
@@ -350,16 +362,28 @@ export function BankChargesPanel({
                         })}
                   </span>
                 </div>
+                )}
 
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => assign(charge, chosen)}
-                    disabled={chosen === ""}
-                    className="rounded-full bg-accent-fill px-3.5 py-[7px] text-[12.5px] font-bold text-white primary-disabled"
-                  >
-                    {t("assign")}
-                  </button>
+                  {showPicker ? (
+                    <button
+                      type="button"
+                      onClick={() => assign(charge, chosen)}
+                      disabled={chosen === ""}
+                      className="rounded-full bg-accent-fill px-3.5 py-[7px] text-[12.5px] font-bold text-white primary-disabled"
+                    >
+                      {t("assign")}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPicking(new Set(picking).add(charge.id))}
+                      title={t("noCandidate")}
+                      className="text-[12.5px] font-semibold text-ink-2"
+                    >
+                      {t("pickExpense")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
