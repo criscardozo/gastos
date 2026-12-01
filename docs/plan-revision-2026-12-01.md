@@ -13,7 +13,7 @@ terminarla. Una sección que dice **PENDIENTE** todavía no se revisó.
 | 2. UI iOS | hecha |
 | 3. Bugs y mejoras de iOS (código) | PENDIENTE — revisión en curso |
 | 4. Bugs y mejoras de web (código) | PENDIENTE — revisión en curso |
-| 5. Reglas, ingesta, scripts y CI | PENDIENTE — revisión en curso |
+| 5. Reglas, ingesta, scripts y CI | hecha |
 | 6. Orden sugerido | PENDIENTE |
 
 Cómo se hizo: capturas de cada pantalla con los emuladores y el seed
@@ -159,3 +159,88 @@ Igual que W-UI-2: `$ 431989.84 ARS`. Se arregla en los dos lados a la vez.
 
 No se miró: los tamaños de texto de accesibilidad (Dynamic Type) en las
 pantallas nuevas, la hoja de "Nuevo gasto", el widget ni el reloj.
+
+## 5. Reglas, ingesta, scripts y CI
+
+Detalle completo, en inglés, con archivo y línea de cada punto:
+[`revision-2026-12-01-infra.md`](revision-2026-12-01-infra.md). Lo revisó un
+agente leyendo el código; yo verifiqué a mano los puntos INF-1 e INF-4. El resto
+está **reportado, no verificado por mí** — antes de arreglar cada uno hay que
+reproducirlo.
+
+**Lo bueno primero:** no apareció nada grave. Ningún camino deja que alguien
+que no es del hogar lea o escriba sus datos, y todas las escrituras de las dos
+apps pasan por las reglas tal como están.
+
+### Importancia media
+
+**INF-1 · La URL de "Traer" está publicada y cualquiera puede gastar la cuota.**
+La dirección del Apps Script que usa el botón "Traer" está en
+`apps/ios/project.yml`, en un repo público. Cada llamada anónima cuesta un
+intercambio de token y una lectura de Firestore, así que un bucle simple puede
+agotar la cuota gratuita del día. Verificado: la URL está ahí. Propuesta: que
+el script exija un secreto compartido (que viaje fuera del repo), o limitar a
+una ejecución cada N minutos del lado del script.
+
+**INF-2 · Un cargo viejo puede volver como pendiente.** Las apps borran los
+cargos a las 48 h, pero la ingesta puede volver a cargar emails de hasta 7 días
+atrás. Si se pierde la lista de "ya vistos" del script, o después de una caída
+del parser, cargos ya resueltos reaparecen como pendientes. Propuesta: alinear
+los dos plazos (que la ingesta no mire más atrás que lo que las apps conservan,
+o conservar 7 días).
+
+**INF-3 · Una compra puede llegar como dos cargos cerca de medianoche.** El
+email y la notificación de BBVA arman el id del cargo con la fecha. Si una
+compra cae cerca de medianoche, o el atajo corre tarde, cada camino puede
+calcular un día distinto y la misma compra entra dos veces. Propuesta: que la
+ingesta lea la zona horaria del hogar (hoy es una propiedad cargada a mano en
+el script) y, al cargar, buscar el mismo monto y tarjeta en el día vecino.
+
+**INF-4 · El script nuevo de `upd` tiene dos fallas** (es mío, del 30/11):
+- Busca la palabra "available" para saber si el iPhone está conectado, y eso
+  también coincide con "unavailable". Con el teléfono lejos, cada `upd` lanza
+  igual una compilación de varios minutos que falla. Verificado.
+- Si la instalación en segundo plano muere (apagado, cierre de sesión), el
+  candado queda puesto y todos los `upd` siguientes dicen "ya hay una instalación
+  corriendo" sin hacer nada. La firma vencería a los 7 días sin aviso.
+
+  Propuesta: comparar el estado exacto, y guardar el PID en el candado para
+  descartarlo si ese proceso ya no existe. Es chico y conviene hacerlo primero.
+
+### Importancia baja
+
+- **INF-5 · Un cargo "asignado" se puede volver a pendiente** borrando las dos
+  marcas (`assignedAt` y `dismissedAt`) en una sola escritura. El test de reglas
+  solo prueba borrar una. Solo lo puede hacer un miembro del hogar.
+- **INF-6 · Estirar o extender un período no tiene límite de tiempo**, a
+  diferencia de "empezar antes". Un cliente con un bug podría superponer
+  períodos viejos ya cerrados.
+- **INF-7 · Cualquier cuenta de Google puede crear hogares e invitaciones sin
+  límite.** No expone datos, pero puede agotar la cuota gratuita.
+- **INF-8 · `restore --production` no exige un backup reciente**, y
+  `check-periods --fix` sí.
+- **INF-9 · Lógica duplicada sin vectores compartidos:** resúmenes de tarjeta,
+  impuestos de tarjeta, elección de la tasa USD→ARS, la bandeja de cargos del
+  banco y el parseo de montos en USD. La elección de tasa no tiene ningún test
+  en Swift. Hoy las dos versiones coinciden, pero nada lo garantiza
+  (`docs/reglas/codigo.md` pide vectores para esto).
+- **INF-10 · Comentarios viejos** en la cabecera de `firestore.rules` y de
+  `Code.gs`: describen los cargos del banco como eran antes del 26/10.
+
+### Mejoras (no son bugs)
+
+1. Que el script de ingesta publique su versión en el latido
+   (`ingestStatus/latest`). Hoy se pega a mano en Apps Script y nada dice qué
+   versión está corriendo de verdad.
+2. Tests para la corrida principal de la ingesta; hoy solo está cubierta la
+   lectura del correo.
+3. Que "Traer" diga "ya se está trayendo" cuando otra corrida tiene el candado,
+   en vez de responder que corrió.
+4. Que el test de reglas recorra `shared/bank-charge-id-vectors.json` en vez de
+   un solo id escrito a mano.
+5. Que el chequeo de deriva de reglas compare también los índices.
+6. En `ci.yml`: declarar `permissions: contents: read` y fijar las acciones de
+   terceros por SHA. Repo público, así que importa.
+
+No se revisó: no se corrió ningún test, y no se pudo comprobar que el script
+pegado en Apps Script coincida con el del repo.
