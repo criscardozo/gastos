@@ -292,9 +292,14 @@ export default function CardsPage() {
   // Left-aligned, not centred: centred, this column put the title 226px to
   // the right of every other screen's, and it jumped sideways on each switch
   // of tab.
+  //
+  // From xl up, two columns, as wide as Inicio and Gastos: the statement and
+  // its charges on the left, the bank's inbox on the right. The grid places
+  // the three pieces, so below xl the DOM order is still the single column's
+  // — statement, inbox, rows — without anything being reordered.
   return (
-    <div className="flex w-[660px] max-w-full flex-col gap-3.5">
-      <div className="mb-1 flex items-center justify-between gap-3">
+    <div className="flex w-[660px] max-w-full flex-col gap-3.5 xl:grid xl:w-full xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] xl:grid-rows-[auto_auto_1fr] xl:items-start xl:gap-x-4">
+      <div className="mb-1 flex items-center justify-between gap-3 xl:col-span-2">
         <h1 className="text-[22px] font-bold text-ink">{t("title")}</h1>
         <button
           type="button"
@@ -309,7 +314,7 @@ export default function CardsPage() {
       </div>
 
       {shown !== null && (
-        <div className="flex flex-col gap-3 rounded-[18px] border border-line bg-surface px-[18px] py-4">
+        <div className="flex flex-col gap-3 rounded-[18px] border border-line bg-surface px-[18px] py-4 xl:col-start-1 xl:row-start-2">
           {/* Which statement, and how to walk back through the earlier ones. */}
           <div className="flex items-center justify-between gap-2">
             <span className="section-label">
@@ -466,6 +471,7 @@ export default function CardsPage() {
           the statement, and a full inbox above it pushed the total and the
           dates below the fold. Still ahead of the rows, because these are the
           charges about to become rows. */}
+      <div className="flex flex-col empty:hidden xl:col-start-2 xl:row-span-2 xl:row-start-2">
       <CardChargesInbox
         household={household}
         charges={bankCharges}
@@ -475,7 +481,9 @@ export default function CardsPage() {
         // the inbox always files into the open one, not the one being looked at.
         openClosingDate={statements[0]?.closingDate ?? null}
       />
+      </div>
 
+      <div className="flex flex-col gap-3.5 xl:col-start-1 xl:row-start-3">
       {chargesLoading && charges.length === 0 && (
         <p className="px-1 text-[13px] text-ink-3">{t("loading")}</p>
       )}
@@ -521,6 +529,7 @@ export default function CardsPage() {
             </button>
           </div>
         ))}
+      </div>
       </div>
 
       {verifyDialog && shown !== null && (

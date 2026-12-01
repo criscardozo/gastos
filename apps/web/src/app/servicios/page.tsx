@@ -165,9 +165,10 @@ export default function ServicesPage() {
 
   // Left-aligned, not centred: centred, this column put the title 226px to
   // the right of every other screen's, and it jumped sideways on each switch
-  // of tab.
+  // of tab. From xl up it takes the whole width, as Inicio and Gastos do: a
+  // 660px column left half of a wide monitor empty.
   return (
-    <div className="flex w-[660px] max-w-full flex-col gap-3.5">
+    <div className="flex w-[660px] max-w-full flex-col gap-3.5 xl:w-full">
       <div className="mb-1 flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2.5">
           <h1 className="text-[22px] font-bold text-ink">{t("title")}</h1>
@@ -305,6 +306,9 @@ export default function ServicesPage() {
         </div>
       )}
 
+      {/* The register and last month's payments, side by side from xl up:
+          what is coming next to what already went out. Stacked below that. */}
+      <div className="flex flex-col gap-3.5 xl:grid xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-start xl:gap-4">
       <div className="flex flex-col gap-2.5">
         {sorted.map((service) => {
           const due = today !== null ? nextDueDate(service, today) : null;
@@ -494,6 +498,7 @@ export default function ServicesPage() {
           locale={locale}
         />
       )}
+      </div>
 
       {editing !== null && today !== null && (
         <ServiceDialog

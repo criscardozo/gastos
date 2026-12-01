@@ -383,12 +383,21 @@ export default function SettingsPage() {
   // Left-aligned, not centred: centred, this column put the title 226px to
   // the right of every other screen's, and it jumped sideways on each switch
   // of tab.
+  //
+  // From xl up, two columns, as wide as Inicio and Gastos: the budget and the
+  // preferences on the left with the household under them, everything about
+  // categories and charges on the right. Three wrappers rather than two, so
+  // that below xl the DOM order IS the single column's order, unchanged — the
+  // grid places them, nothing is reordered.
   return (
-    <div className="flex w-[660px] max-w-full flex-col gap-3.5">
-      <h1 className="mb-1 text-[22px] font-bold text-ink">{t("title")}</h1>
+    <div className="flex w-[660px] max-w-full flex-col gap-3.5 xl:grid xl:w-full xl:grid-cols-2 xl:grid-rows-[auto_auto_1fr] xl:items-start xl:gap-x-4">
+      <h1 className="mb-1 text-[22px] font-bold text-ink xl:col-span-2">{t("title")}</h1>
 
-      {/* Default budget + this period — stacked below lg (iPad portrait) */}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+      <div className="flex flex-col gap-3.5 xl:col-start-1 xl:row-start-2">
+      {/* Default budget + this period — side by side only in the lg..xl
+          single column; stacked below lg (iPad portrait) and in xl's
+          half-width column. */}
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-1">
         <div className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-surface px-[18px] py-4">
           <span className="section-label">{t("defaultBudget")}</span>
           <div className="flex items-center justify-between">
@@ -589,6 +598,9 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      </div>
+
+      <div className="flex flex-col gap-3.5 xl:col-start-2 xl:row-span-2 xl:row-start-2">
       {/* Categories */}
       <CategoriesCard household={household} />
 
@@ -601,7 +613,9 @@ export default function SettingsPage() {
           what is already there: this is the one control on either screen that
           writes rows, and nothing undoes it in bulk. */}
       <ImportExpenses />
+      </div>
 
+      <div className="flex flex-col gap-3.5 xl:col-start-1 xl:row-start-3">
       {/* Household + invite */}
       <div className="flex items-center gap-3.5 rounded-[18px] border border-line bg-surface px-[18px] py-4">
         <AvatarPair members={members} size={30} />
@@ -697,6 +711,7 @@ export default function SettingsPage() {
           {tAuth("signOut")}
         </span>
       </button>
+      </div>
     </div>
   );
 }
