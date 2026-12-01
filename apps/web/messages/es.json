@@ -79,7 +79,8 @@
     "carriedOver": "Incluye {amount} que sobró del período anterior",
     "carriedDeficit": "Descuenta {amount} que se pasaron el período anterior",
     "monthUnavailable": "No disponible por ahora",
-    "periodCrossesMonth": "Ojo: el período en curso arrancó el {date}, así que parte de lo gastado cae en el mes anterior."
+    "periodCrossesMonth": "Ojo: el período en curso arrancó el {date}, así que parte de lo gastado cae en el mes anterior.",
+    "readFailed": "No pudimos leer los gastos de este período, así que no sabemos cuánto queda. Recargá la página para volver a intentar."
   },
   "expenses": {
     "title": "Gastos",
@@ -171,7 +172,9 @@
     "lastMonthTotal": "{count, plural, one {Total · # pago} other {Total · # pagos}}",
     "lastMonthEmpty": "Ese mes no hay gastos en la categoría Servicios.",
     "lastMonthFailed": "No pudimos leer los gastos de ese mes. Recargá la página para volver a intentar.",
-    "lastMonthUsdPartial": "{count, plural, one {El USD no incluye # pago sin verificar.} other {El USD no incluye # pagos sin verificar.}}"
+    "lastMonthUsdPartial": "{count, plural, one {El USD no incluye # pago sin verificar.} other {El USD no incluye # pagos sin verificar.}}",
+    "readFailedBody": "No pudimos leer los servicios. Recargá la página para volver a intentar.",
+    "monthFailed": "No pudimos leer los gastos del mes, así que no sabemos qué servicios ya se cobraron. Recargá la página para volver a intentar."
   },
   "cards": {
     "title": "Tarjetas",
@@ -240,7 +243,9 @@
     "verifyDone": "Listo",
     "verifyLater": "Sigo después",
     "verifyOpen": "Comprobar contra el resumen",
-    "verifyPending": "{count, plural, one {Queda 1 cargo sin comprobar} other {Quedan # cargos sin comprobar}}"
+    "verifyPending": "{count, plural, one {Queda 1 cargo sin comprobar} other {Quedan # cargos sin comprobar}}",
+    "statementsFailedBody": "No pudimos leer los resúmenes de la tarjeta, así que no sabemos si ya hay uno abierto. Recargá la página para volver a intentar.",
+    "chargesFailed": "No pudimos leer los cargos de este resumen. Recargá la página para volver a intentar."
   },
   "cardsInbox": {
     "title": "Cargos del banco",
@@ -307,7 +312,6 @@
     "byCategory": "Por categoría",
     "total": "Total",
     "expensesCount": "{count, plural, one {# gasto} other {# gastos}}",
-    "categoriesLabel": "Categorías a exportar",
     "categoriesLabel": "Categorías:",
     "categoriesAll": "Todas",
     "categoriesNone": "Ninguna",
@@ -605,7 +609,8 @@
     "autoFrom": "Lo cargó la regla «{pattern}»",
     "undo": "Deshacer",
     "awaiting": "falta importe",
-    "promptDone": "Listo"
+    "promptDone": "Listo",
+    "readFailed": "No pudimos leer los gastos recurrentes, así que los cargos del banco no se cargan solos. Recargá la página para volver a intentar."
   },
   "a11y": {
     "datePlaceholder": "DD/MM/AAAA",

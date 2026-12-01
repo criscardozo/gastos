@@ -4237,3 +4237,63 @@ test("the add row's date keeps following today after typing", async ({ page }) =
   await expect(date).toHaveValue(dmy(sydneyDate(1)));
   await expect(amount).toHaveValue("12");
 });
+
+// Only /gastos told a failed read from an empty one. Inicio drew a refused
+// period as its whole budget left, "Van bien"; Tarjetas drew a refused list of
+// statements as "none ever opened", with a button that opens one; Servicios
+// offered to add the first service; and a refused read of the rules looked
+// like no rule matching (review 2026-12-01, WEB-3).
+test("a refused read is not drawn as an empty screen anywhere", async ({
+  page,
+  request,
+}) => {
+  const email = `e2e-refused-all-${Date.now()}@test.dev`;
+  await page.goto("/");
+  await page.waitForFunction(() => typeof window.__devSignIn === "function");
+  await page.evaluate((e) => window.__devSignIn!("Refused All", e), email);
+  await expect(page.getByText("¿Armamos el hogar?")).toBeVisible();
+  await page.getByText("Crear nuestro hogar").click();
+  await page.getByRole("button", { name: "Listo, a gastar con criterio" }).click();
+  await expect(page.getByText("Te queda")).toBeVisible({ timeout: 20_000 });
+  // The control: a fresh household with nothing refused IS "Van bien".
+  await expect(page.getByText("Van bien")).toBeVisible();
+
+  let denied = REAL_RULES;
+  for (const collection of ["expenses", "services", "recurringRules", "cardStatements"]) {
+    const next = denied.replace(
+      new RegExp(`(match /${collection}/\\{\\w+\\} \\{\\n\\s+allow read: if )isMember\\(householdId\\);`),
+      "$1false;",
+    );
+    expect(next).not.toBe(denied);
+    denied = next;
+  }
+  await loadRules(request, denied);
+
+  const dismiss = async () => {
+    await expect(page.getByRole("dialog")).toContainText("No se pudieron leer los datos", {
+      timeout: 20_000,
+    });
+    await page.getByRole("button", { name: "Entendido" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+
+  await page.goto("/");
+  await dismiss();
+  await expect(page.getByText("No pudimos leer los gastos de este período").first()).toBeVisible();
+  await expect(page.getByText("Van bien")).toHaveCount(0);
+
+  await page.goto("/tarjetas");
+  await dismiss();
+  await expect(page.getByText("No se pudieron leer los datos")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir el primer resumen" })).toHaveCount(0);
+
+  await page.goto("/servicios");
+  await dismiss();
+  await expect(page.getByText("No pudimos leer los servicios")).toBeVisible();
+  await expect(page.getByText("Todavía no hay servicios")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Agregar" })).toHaveCount(0);
+
+  await page.goto("/gastos");
+  await dismiss();
+  await expect(page.getByText("No pudimos leer los gastos recurrentes")).toBeVisible();
+});

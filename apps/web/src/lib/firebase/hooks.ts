@@ -50,7 +50,12 @@ import { monthRange, type PeriodRange } from "../periods";
 interface ListState<T> {
   items: T[];
   loading: boolean;
-  failed?: boolean;
+  /**
+   * Required, not optional, on this and on every hook's state below: as
+   * `failed?:` a screen that ignored it compiled cleanly, and four screens
+   * drew a refused read as an empty one (review 2026-12-01, WEB-3).
+   */
+  failed: boolean;
 }
 
 /**
@@ -91,6 +96,7 @@ function useLiveList<T>(
     key,
     items: [],
     loading: true,
+    failed: false,
   });
   const build = useRef(buildQuery);
   const post = useRef(onItems);
@@ -107,7 +113,7 @@ function useLiveList<T>(
       // Resetting a subscription's state as its key goes away: the listener's
       // lifetime is the external system, so there is nothing to derive in
       // render.
-      setState({ key, items: [], loading: false });
+      setState({ key, items: [], loading: false, failed: false });
       return;
     }
     return onSnapshot(
@@ -119,6 +125,7 @@ function useLiveList<T>(
           key,
           items: post.current ? post.current(items) : items,
           loading: false,
+          failed: false,
         });
       },
       // A read that FAILED is not a read that came back empty. Set as an empty
@@ -131,7 +138,7 @@ function useLiveList<T>(
     );
   }, [key, label, metadata]);
 
-  if (state.key !== key) return { items: [], loading: key !== null };
+  if (state.key !== key) return { items: [], loading: key !== null, failed: false };
   return state;
 }
 
@@ -143,7 +150,7 @@ export interface ExpensesState {
    * could not read rather than draw a zero. Reads DO fail offline, unlike
    * writes, which Firestore queues instead.
    */
-  failed?: boolean;
+  failed: boolean;
 }
 
 /**
@@ -294,7 +301,7 @@ export interface BankChargesState {
    * could not read rather than draw a zero. Reads DO fail offline, unlike
    * writes, which Firestore queues instead.
    */
-  failed?: boolean;
+  failed: boolean;
 }
 
 /**
@@ -362,7 +369,7 @@ export interface ServicesState {
    * could not read rather than draw a zero. Reads DO fail offline, unlike
    * writes, which Firestore queues instead.
    */
-  failed?: boolean;
+  failed: boolean;
 }
 
 /**
@@ -402,7 +409,7 @@ export interface RecurringRulesState {
    * empty list, a failed read means NO rule matches, so charges quietly stop
    * being filed and nothing says why.
    */
-  failed?: boolean;
+  failed: boolean;
 }
 
 export function useRecurringRules(
@@ -437,7 +444,7 @@ export interface StatementsState {
    * could not read rather than draw a zero. Reads DO fail offline, unlike
    * writes, which Firestore queues instead.
    */
-  failed?: boolean;
+  failed: boolean;
 }
 
 /** Statements, newest closing date first. */
@@ -465,7 +472,7 @@ export interface CardChargesState {
    * could not read rather than draw a zero. Reads DO fail offline, unlike
    * writes, which Firestore queues instead.
    */
-  failed?: boolean;
+  failed: boolean;
 }
 
 /**

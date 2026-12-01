@@ -20,6 +20,7 @@ import { useTranslations } from "next-intl";
 
 import { useAuth, useHousehold, useLocale } from "@/components/providers";
 import { Icon } from "@/components/ui/icon";
+import { ReadFailedCard, ReadFailedLine } from "@/components/ui/read-failed";
 import { CurrencyTag } from "@/components/ui/marks";
 import { ServiceDialog } from "@/components/service-dialog";
 import { LastMonthServices } from "@/components/last-month-services";
@@ -96,7 +97,8 @@ export default function ServicesPage() {
   const { locale } = useLocale();
   const { user } = useAuth();
   const { household, today } = useHousehold();
-  const { services, loading } = useServices(household?.id ?? null);
+  const tErrors = useTranslations("errors");
+  const { services, loading, failed } = useServices(household?.id ?? null);
   const dueLabel = useDueLabel();
 
   /** null = closed, "new" = adding, otherwise the service being edited. */
@@ -110,11 +112,20 @@ export default function ServicesPage() {
   // This month's expenses, so the register can be checked against the ledger.
   // Bounded by date like every other query in the app.
   const month = today === null ? null : monthRange(today);
-  const { expenses } = useExpensesRange(
+  const {
+    expenses,
+    loading: monthLoading,
+    failed: monthFailed,
+  } = useExpensesRange(
     household?.id ?? null,
     month?.startDate ?? null,
     month?.endDate ?? null,
   );
+  // Whether the month's ledger is actually in hand. Without it, every service
+  // read as "not charged yet" and the charged figure as $0 — a claim about the
+  // bank, made from a read that was still loading or had failed (review
+  // 2026-12-01, WEB-3). Until it is known, nothing about this month is said.
+  const monthKnown = !monthLoading && !monthFailed;
 
   const statuses = useMemo(
     () =>
@@ -168,6 +179,9 @@ export default function ServicesPage() {
             </span>
           )}
         </div>
+        {/* No "add" over a register that could not be read: the service may
+            already be there. */}
+        {!failed && (
         <button
           type="button"
           onClick={() => setEditing("new")}
@@ -176,6 +190,7 @@ export default function ServicesPage() {
           <Icon name="add" size={16} className="text-white" />
           <span className="text-[13px] font-bold text-white">{t("add")}</span>
         </button>
+        )}
       </div>
 
       {/* What this month costs, and how much of it has already been charged.
@@ -190,21 +205,31 @@ export default function ServicesPage() {
           <div className="flex flex-col gap-1.5 rounded-[18px] border border-line bg-surface px-[18px] py-4">
             <span className="section-label">{t("chargedThisMonth")}</span>
             <MonthFigure
-              aud={formatCents(totals.chargedAudCents, household.currency, locale)}
+              aud={
+                monthKnown
+                  ? formatCents(totals.chargedAudCents, household.currency, locale)
+                  : "—"
+              }
               usdPart={
-                totals.chargedUsdCents > 0
+                monthKnown && totals.chargedUsdCents > 0
                   ? t("chargedUsdPart", {
                       amount: formatUsd(totals.chargedUsdCents, locale),
                     })
                   : null
               }
             />
-            <span className="text-[11.5px] text-ink-3">
-              {t("chargedCount", {
-                charged: totals.chargedCount,
-                due: totals.dueCount,
-              })}
-            </span>
+            {monthFailed ? (
+              <ReadFailedLine message={t("monthFailed")} />
+            ) : (
+              monthKnown && (
+                <span className="text-[11.5px] text-ink-3">
+                  {t("chargedCount", {
+                    charged: totals.chargedCount,
+                    due: totals.dueCount,
+                  })}
+                </span>
+              )
+            )}
           </div>
           <div className="flex flex-col gap-1.5 rounded-[18px] border border-line bg-surface px-[18px] py-4">
             <span className="section-label">{t("dueThisMonth")}</span>
@@ -266,7 +291,11 @@ export default function ServicesPage() {
         <p className="px-1 text-[13px] text-ink-3">{t("loading")}</p>
       )}
 
-      {!loading && services.length === 0 && (
+      {failed && (
+        <ReadFailedCard title={tErrors("readTitle")} body={t("readFailedBody")} />
+      )}
+
+      {!loading && !failed && services.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-[18px] border border-line bg-surface px-6 py-10 text-center">
           <Icon name="calendar_today" size={28} className="text-ink-3" />
           <span className="text-[15px] font-semibold text-ink">
@@ -339,7 +368,7 @@ export default function ServicesPage() {
               {/* Where this month stands. Three states and they are exclusive:
                   the month does not charge it, it has been charged, or it has
                   not yet. */}
-              {status !== undefined && (
+              {monthKnown && status !== undefined && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-soft pt-2">
                   {!status.dueThisMonth ? (
                     <span className="text-[11.5px] font-semibold text-ink-3">

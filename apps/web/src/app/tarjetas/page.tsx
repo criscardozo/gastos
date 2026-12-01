@@ -17,6 +17,7 @@ import { useTranslations } from "next-intl";
 
 import { useAuth, useHousehold, useLocale } from "@/components/providers";
 import { Icon } from "@/components/ui/icon";
+import { ReadFailedCard, ReadFailedLine } from "@/components/ui/read-failed";
 import { CardMark, CARD_LABELS } from "@/components/ui/marks";
 import {
   CardChargeDialog,
@@ -94,10 +95,15 @@ export default function CardsPage() {
   const t = useTranslations("cards");
   const withDb = useDbWrite();
   const tCommon = useTranslations("expenses");
+  const tErrors = useTranslations("errors");
   const { locale } = useLocale();
   const { user } = useAuth();
   const { household, today } = useHousehold();
-  const { statements, loading: statementsLoading } = useCardStatements(
+  const {
+    statements,
+    loading: statementsLoading,
+    failed: statementsFailed,
+  } = useCardStatements(
     household?.id ?? null,
   );
   // The bank's own charges, so the credit ones can be recorded without retyping
@@ -126,7 +132,11 @@ export default function CardsPage() {
   const shown = statements[Math.min(index, Math.max(statements.length - 1, 0))] ?? null;
   const isCurrent = index === 0;
 
-  const { charges, loading: chargesLoading } = useCardCharges(
+  const {
+    charges,
+    loading: chargesLoading,
+    failed: chargesFailed,
+  } = useCardCharges(
     household?.id ?? null,
     shown?.startDate ?? null,
     shown?.closingDate ?? null,
@@ -207,6 +217,30 @@ export default function CardsPage() {
 
   const proposal =
     shown !== null ? nextStatementProposal(shown) : firstProposal(today);
+
+  /* ── Failed: the statements could not be read ────────────────────────── */
+  // Not the empty state below: its button opens a statement, and offering a
+  // write on the strength of a read that failed could open a second one over
+  // the statement already running (review 2026-12-01, WEB-3). The inbox stays,
+  // with nowhere to file into, exactly as when there is no statement.
+  if (statementsFailed) {
+    return (
+      <div className="flex w-[660px] max-w-full flex-col gap-3.5">
+        <h1 className="mb-1 text-[22px] font-bold text-ink">{t("title")}</h1>
+        <ReadFailedCard
+          title={tErrors("readTitle")}
+          body={t("statementsFailedBody")}
+        />
+        <CardChargesInbox
+          household={household}
+          charges={bankCharges}
+          uid={user?.uid ?? null}
+          locale={locale}
+          openClosingDate={null}
+        />
+      </div>
+    );
+  }
 
   /* ── Empty: no statement has ever been opened ────────────────────────── */
   if (!statementsLoading && statements.length === 0) {
@@ -305,12 +339,17 @@ export default function CardsPage() {
 
           <div className="flex items-end justify-between gap-4">
             <div className="flex flex-col gap-0.5">
+              {/* A failed read is not a statement of US$ 0. */}
               <span className="tnum text-[30px] font-bold leading-none tracking-[-0.02em] text-ink">
-                {formatUsd(total, locale)}
+                {chargesFailed ? "—" : formatUsd(total, locale)}
               </span>
-              <span className="text-[11.5px] text-ink-3">
-                {t("chargeCount", { count: charges.length })}
-              </span>
+              {chargesFailed ? (
+                <ReadFailedLine message={t("chargesFailed")} />
+              ) : (
+                <span className="text-[11.5px] text-ink-3">
+                  {t("chargeCount", { count: charges.length })}
+                </span>
+              )}
             </div>
             <div className="flex flex-col items-end gap-1">
               {CARD_BRANDS.filter((brand) => perCard[brand] !== undefined).map(
@@ -326,6 +365,7 @@ export default function CardsPage() {
               {/* The peso taxes belong with the statement's other figures: they
                   are part of what this month costs. The five lines behind the
                   "i" — they are read once a month, if that. */}
+              {!chargesFailed && (
               <CardTaxes
                 spend={spend}
                 closingDate={shown.closingDate}
@@ -334,6 +374,7 @@ export default function CardsPage() {
                 locale={locale}
                 onEditFees={() => setFeesDialog(true)}
               />
+              )}
             </div>
           </div>
 
@@ -439,7 +480,7 @@ export default function CardsPage() {
         <p className="px-1 text-[13px] text-ink-3">{t("loading")}</p>
       )}
 
-      {!chargesLoading && charges.length === 0 && (
+      {!chargesLoading && !chargesFailed && charges.length === 0 && (
         <p className="rounded-[18px] border border-line bg-surface px-[18px] py-8 text-center text-[13px] text-ink-3">
           {t("noCharges")}
         </p>

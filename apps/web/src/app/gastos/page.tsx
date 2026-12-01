@@ -19,6 +19,7 @@ import { keepUntouchedDate } from "@/lib/add-row-date";
 import { useExpenseFilters } from "@/components/use-expense-filters";
 import { Segmented } from "@/components/ui/segmented";
 import { BankChargesPanel } from "@/components/bank-charges-panel";
+import { ReadFailedLine } from "@/components/ui/read-failed";
 import { ExpenseDetailDialog } from "@/components/expense-detail-dialog";
 import { useBankCharges, useExpensesRange, useLearnedRate } from "@/lib/firebase/hooks";
 import { getFirebaseClient } from "@/lib/firebase/client";
@@ -78,6 +79,7 @@ export default function ExpensesPage() {
   const tEmpty = useTranslations("empty");
   const tData = useTranslations("data");
   const tErrors = useTranslations("errors");
+  const tRecurring = useTranslations("recurring");
   const tDash = useTranslations("dashboard");
   const tCat = useTranslations("categories");
   const tA11y = useTranslations("a11y");
@@ -142,7 +144,11 @@ export default function ExpensesPage() {
   // so a derived condition went false mid-flight and the prompt vanished a
   // beat before it could report.
   const [promptOpen, setPromptOpen] = useState(false);
-  const { rules: recurringRules, loading: rulesLoading } = useRecurringRules(
+  const {
+    rules: recurringRules,
+    loading: rulesLoading,
+    failed: rulesFailed,
+  } = useRecurringRules(
     household?.id ?? null,
   );
   const amountRef = useRef<HTMLInputElement | null>(null);
@@ -824,6 +830,11 @@ export default function ExpensesPage() {
           />
         </div>
       </div>
+
+      {/* A failed read of the rules plans a run with no rules, so charges
+          quietly stop filing themselves; say so rather than look like no rule
+          matched (review 2026-12-01, WEB-3). */}
+      {rulesFailed && <ReadFailedLine message={tRecurring("readFailed")} />}
 
       {/* Bank charges the email ingestion has imported but nobody has matched
           to an expense yet. Hidden entirely when there are none. */}

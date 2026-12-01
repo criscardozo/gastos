@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { Icon } from "@/components/ui/icon";
+import { ReadFailedLine } from "@/components/ui/read-failed";
 import { RecurringRuleDialog } from "@/components/recurring-rule-dialog";
 import { useAppError } from "@/components/app-error";
 import { useAuth, useHousehold } from "@/components/providers";
@@ -44,7 +45,7 @@ export function RecurringRulesCard({
   const { user } = useAuth();
   const { today } = useHousehold();
   const { write } = useAppError();
-  const { rules } = useRecurringRules(household.id);
+  const { rules, failed: rulesFailed } = useRecurringRules(household.id);
   const { charges } = useBankCharges(household.id);
   // Prices a rule that states no amount — the same window, and so the same
   // rate, as the run that files it.
@@ -114,6 +115,9 @@ export function RecurringRulesCard({
     <section className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between px-1">
         <span className="section-label">{t("title")}</span>
+        {/* No "add" over a list that could not be read: the rule may already
+            be there (review 2026-12-01, WEB-3). */}
+        {!rulesFailed && (
         <button
           type="button"
           onClick={() => setAdding(true)}
@@ -121,11 +125,16 @@ export function RecurringRulesCard({
         >
           {t("add")}
         </button>
+        )}
       </div>
       <p className="px-1 text-[11.5px] text-ink-3">{t("subtitle")}</p>
 
       <div className="flex flex-col rounded-[18px] border border-line bg-surface">
-        {rules.length === 0 ? (
+        {rulesFailed ? (
+          <div className="px-4 py-3">
+            <ReadFailedLine message={t("readFailed")} />
+          </div>
+        ) : rules.length === 0 ? (
           <p className="px-4 py-4 text-[13px] text-ink-3">{t("empty")}</p>
         ) : (
           rules.map((rule, i) => (

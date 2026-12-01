@@ -12,6 +12,7 @@ import { useHousehold, useLocale } from "@/components/providers";
 import { Icon } from "@/components/ui/icon";
 import { ProgressBar, stateBarColor } from "@/components/ui/progress-bar";
 import { StatePill } from "@/components/ui/state-pill";
+import { ReadFailedLine } from "@/components/ui/read-failed";
 import {
   primePeriodTotal,
   useExpensesRange,
@@ -92,7 +93,11 @@ export default function DashboardPage() {
     selected.startDate === currentPeriod.startDate;
 
   // Live listener bounded to the SELECTED period (hero, split, breakdown).
-  const { expenses, loading: expensesLoading } = useExpensesRange(
+  const {
+    expenses,
+    loading: expensesLoading,
+    failed: expensesFailed,
+  } = useExpensesRange(
     household?.id ?? null,
     selected?.startDate ?? null,
     selected?.endDate ?? null,
@@ -101,7 +106,11 @@ export default function DashboardPage() {
   // The CURRENT period always keeps a live listener for the trend bar; when
   // the selected period IS the current one, the listener above covers it
   // (passing null here avoids a duplicate).
-  const { expenses: currentExpenses, loading: currentExpensesLoading } =
+  const {
+    expenses: currentExpenses,
+    loading: currentExpensesLoading,
+    failed: currentExpensesFailed,
+  } =
     useExpensesRange(
       isCurrent ? null : (household?.id ?? null),
       currentPeriod?.startDate ?? null,
@@ -147,7 +156,14 @@ export default function DashboardPage() {
   // While a past period is open its docs are live on the client — seed the
   // aggregation cache so navigating away doesn't cost an extra read.
   useEffect(() => {
-    if (household === null || selected === null || isCurrent || expensesLoading) {
+    // Never from a failed read: it would cache the period as spending zero.
+    if (
+      household === null ||
+      selected === null ||
+      isCurrent ||
+      expensesLoading ||
+      expensesFailed
+    ) {
       return;
     }
     primePeriodTotal(
@@ -159,7 +175,7 @@ export default function DashboardPage() {
       budgetCategories,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [household, selected, isCurrent, expensesLoading, expenses, budgetCategories]);
+  }, [household, selected, isCurrent, expensesLoading, expensesFailed, expenses, budgetCategories]);
 
   if (household === null) return null;
 
@@ -196,6 +212,10 @@ export default function DashboardPage() {
     ? periods.findIndex((p) => p.startDate === fallback.startDate)
     : periods.length - 1;
 
+  // A read that failed is not a period with nothing spent: drawn as one, the
+  // hero showed the whole budget left with a "comfortable" pill (review
+  // 2026-12-01, WEB-3). Unknown figures read "—" and say why.
+  const expensesUnknown = expensesLoading || expensesFailed;
   const periodExpenses = expenses.filter((e) => containsDate(selected, e.date));
   // Excluded categories are still listed below; they just don't consume the
   // period's budget.
@@ -229,13 +249,13 @@ export default function DashboardPage() {
      period, which is a claim, where the truth was "could not read it". */
   const spentForTrend = (p: PeriodBudget): number | null => {
     if (p.startDate === selected.startDate) {
-      if (expensesLoading) return null;
+      if (expensesUnknown) return null;
       return sumCents(
         expenses.filter((e) => containsDate(p, e.date) && inBudget(e)),
       );
     }
     if (currentPeriod !== null && p.startDate === currentPeriod.startDate) {
-      if (currentExpensesLoading) return null;
+      if (currentExpensesLoading || currentExpensesFailed) return null;
       return sumCents(
         currentExpenses.filter((e) => containsDate(p, e.date) && inBudget(e)),
       );
@@ -319,7 +339,7 @@ export default function DashboardPage() {
             <span className="text-[13px] font-semibold text-ink-2">
               {t("dashboard.remaining")}
             </span>
-            {!expensesLoading && <StatePill state={state} />}
+            {!expensesUnknown && <StatePill state={state} />}
           </div>
           <div className="flex items-baseline gap-3">
             <span
@@ -329,7 +349,7 @@ export default function DashboardPage() {
               {/* While switching periods the listener has no rows yet, and
                   "budget minus nothing" read as the whole budget left, with a
                   comfortable pill. */}
-              {expensesLoading ? "—" : formatCents(remaining, household.currency, locale)}
+              {expensesUnknown ? "—" : formatCents(remaining, household.currency, locale)}
             </span>
             {/* The one figure on this screen worth naming a currency for: the
                 other screens now show USD and ARS, and "$" alone stopped
@@ -354,6 +374,10 @@ export default function DashboardPage() {
               )}
             </span>
           )}
+          {expensesFailed ? (
+            <ReadFailedLine message={t("dashboard.readFailed")} />
+          ) : (
+          <>
           <ProgressBar fraction={budget > 0 ? spent / budget : 0} state={state} />
           <div className="tnum flex justify-between text-[13.5px] text-ink-2">
             <span>
@@ -376,6 +400,8 @@ export default function DashboardPage() {
                 : t("dashboard.periodEnded")}
             </span>
           </div>
+          </>
+          )}
 
           {/* Which budget this period is running on. Lives here rather than up
               in the header: it explains the figures right above it. */}
@@ -428,7 +454,7 @@ export default function DashboardPage() {
                   className="tnum text-[34px] font-bold leading-none tracking-[-0.03em]"
                   style={{ color: state === "over" ? "var(--over)" : "var(--ink)" }}
                 >
-                  {formatCents(perDay, household.currency, locale)}
+                  {expensesUnknown ? "—" : formatCents(perDay, household.currency, locale)}
                 </span>
                 <span className="text-[11.5px] text-ink-3">
                   {t("dashboard.perDayHint")}
@@ -447,7 +473,7 @@ export default function DashboardPage() {
                   className="tnum text-[34px] font-bold leading-none tracking-[-0.03em]"
                   style={{ color: state === "over" ? "var(--over)" : "var(--ink)" }}
                 >
-                  {formatCents(spent, household.currency, locale)}
+                  {expensesUnknown ? "—" : formatCents(spent, household.currency, locale)}
                 </span>
               </>
             )}
@@ -509,7 +535,10 @@ export default function DashboardPage() {
           <span className="mb-2 text-[13px] font-semibold text-ink-2">
             {t("dashboard.byCategory")}
           </span>
-          {breakdown.length === 0 && (
+          {expensesFailed && (
+            <ReadFailedLine message={t("errors.readTitle")} />
+          )}
+          {!expensesFailed && breakdown.length === 0 && (
             <div className="flex items-center gap-3 py-2">
               <Icon name="receipt_long" size={24} className="text-ink-3" />
               <div className="flex flex-col gap-px">

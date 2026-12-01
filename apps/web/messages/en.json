@@ -79,7 +79,8 @@
     "carriedOver": "Includes {amount} left over from the previous period",
     "carriedDeficit": "Less {amount} overspent in the previous period",
     "monthUnavailable": "Not available right now",
-    "periodCrossesMonth": "Heads-up: the running period started on {date}, so some of its spending falls in the previous month."
+    "periodCrossesMonth": "Heads-up: the running period started on {date}, so some of its spending falls in the previous month.",
+    "readFailed": "We couldn't read this period's expenses, so we don't know what's left. Reload the page to try again."
   },
   "expenses": {
     "title": "Expenses",
@@ -171,7 +172,9 @@
     "lastMonthTotal": "{count, plural, one {Total · # payment} other {Total · # payments}}",
     "lastMonthEmpty": "No expenses in the Servicios category that month.",
     "lastMonthFailed": "We couldn't read that month's expenses. Reload the page to try again.",
-    "lastMonthUsdPartial": "{count, plural, one {The USD leaves out # unverified payment.} other {The USD leaves out # unverified payments.}}"
+    "lastMonthUsdPartial": "{count, plural, one {The USD leaves out # unverified payment.} other {The USD leaves out # unverified payments.}}",
+    "readFailedBody": "We couldn't read the services. Reload the page to try again.",
+    "monthFailed": "We couldn't read this month's expenses, so we don't know which services have been charged. Reload the page to try again."
   },
   "cards": {
     "title": "Cards",
@@ -240,7 +243,9 @@
     "verifyDone": "Done",
     "verifyLater": "Finish later",
     "verifyOpen": "Check against the statement",
-    "verifyPending": "{count, plural, one {1 charge still unchecked} other {# charges still unchecked}}"
+    "verifyPending": "{count, plural, one {1 charge still unchecked} other {# charges still unchecked}}",
+    "statementsFailedBody": "We couldn't read the card statements, so we don't know whether one is already open. Reload the page to try again.",
+    "chargesFailed": "We couldn't read this statement's charges. Reload the page to try again."
   },
   "cardsInbox": {
     "title": "Bank charges",
@@ -307,7 +312,6 @@
     "byCategory": "By category",
     "total": "Total",
     "expensesCount": "{count, plural, one {# expense} other {# expenses}}",
-    "categoriesLabel": "Categories to export",
     "categoriesLabel": "Categories:",
     "categoriesAll": "All",
     "categoriesNone": "None",
@@ -605,7 +609,8 @@
     "autoFrom": "Filed by the rule “{pattern}”",
     "undo": "Undo",
     "awaiting": "amount missing",
-    "promptDone": "Done"
+    "promptDone": "Done",
+    "readFailed": "We couldn't read the recurring expenses, so bank charges aren't being filed on their own. Reload the page to try again."
   },
   "a11y": {
     "datePlaceholder": "DD/MM/YYYY",
