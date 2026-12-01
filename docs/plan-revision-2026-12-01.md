@@ -4,7 +4,9 @@ Pedido de Cristian: análisis profundo de iOS, web y el resto, con mejoras, bugs
 y mejoras de UI. Según `docs/reglas/codigo.md`, esto es **solo el plan**: nada
 de lo que está acá se arregló todavía. Cristian decide qué se hace.
 
-Estado del documento: completo. Las seis partes están hechas.
+Estado del documento: completo. Las seis partes están hechas. **Lo que se
+hizo con cada punto está en la sección 7, al final** (2/12/2026: Cristian pidió
+hacer todo).
 
 | Parte | Estado |
 |---|---|
@@ -441,3 +443,40 @@ hacerlo antes de tocar la lógica de Tarjetas.
 - iOS: tamaños de texto de accesibilidad en las pantallas nuevas, la hoja de
   "Nuevo gasto", el widget y el reloj en pantalla.
 - Que el script pegado en Apps Script sea el mismo que el del repo.
+
+## 7. Qué se hizo (2/12/2026)
+
+Cristian, 2/12/2026: «arranca con todo, hace todo». Cada punto con su estado.
+"Hecho" quiere decir con test (y el test visto fallar con el bug puesto de
+nuevo) o, si es visual, mirado en captura.
+
+| Punto | Estado | Dónde / cómo se verificó |
+|---|---|---|
+| WEB-4 | Hecho, v1.15.4 | E2E "a date field takes a one-digit day…", falla con el campo viejo |
+| INF-4 | Hecho, v1.15.4 | Probado en /tmp con xcrun/pnpm falsos: unavailable, en curso, candado viejo |
+| IOS-1 | Hecho, v1.16.0 | Leído en el código; sin test (CardsStore vive en la vista) |
+| IOS-2 | Hecho, v1.16.0 | Vectores compartidos `bank-charge-reopen-vectors.json` (Swift y TS); E2E web "a bank charge is matched…", falla sin el arreglo |
+| IOS-3 | Hecho, v1.16.0 | Wallet + BBVA en el simulador: se verificó sola leyendo de la caché |
+| IOS-4 | Hecho, v1.16.0 | Compila; el vencimiento en segundo plano no se puede provocar a mano |
+| IOS-5 | Hecho, v1.16.0 | Test con tres textos que no son compra; falla sin el filtro |
+| IOS-6 | Hecho, v1.16.0 (iOS y web) | La regla ya aceptaba el sello; sin test propio |
+| IOS-7, IOS-8, IOS-9 | Hechos | Compilan; no se pueden provocar en el simulador |
+| WEB-1, WEB-2, WEB-3 | Hechos, v1.16.0 | Tres E2E nuevos, cada uno visto fallar con el bug |
+| WEB-5, WEB-6, WEB-7, WEB-8 | Hechos | WEB-8 con E2E; los otros tres compilan y pasan la suite |
+| INF-1 | Hecho, v1.16.0 | Freno de 30 s en el ping, con tests. **Hay que pegar Code.gs y ping.js en Apps Script** |
+| INF-2 | Hecho, v1.16.0 | No se carga un email de más de 36 h; tests. Mismo pegado |
+| INF-3 | Hecho, v1.16.0 | Vectores "neighbours" que corren la ingesta y iOS. Mismo pegado |
+| INF-5 | Era intencional | Borrar las dos marcas es "quitar la verificación" (IOS-2). Documentado en las reglas y con test |
+| INF-6 | Hecho | Las reglas solo dejan estirar o extender un período reciente; test que falla sin el límite. **Reglas desplegadas** |
+| INF-7 | No se hace | Riesgo aceptado: un miembro puede escribir sin límite en su propio hogar igual, así que topear hogares no cambia nada. Lo que lo cerraría es Firebase App Check (gratis), que es un proyecto aparte |
+| INF-8 | Hecho | `restore --production` exige un backup de producción de menos de una hora; test |
+| INF-9 | En curso | Vectores compartidos para resúmenes, impuestos, tasa ARS, bandeja y montos USD |
+| INF-10 | Hecho | Comentarios de cabecera de Code.gs y firestore.rules |
+| Mejoras infra | 1 (versión en el latido), 4 (reglas recorren los vectores de id), 6 (CI: token de solo lectura y acciones fijadas por commit) hechas. 2 (tests de la corrida de ingesta) y 5 (deriva de índices) quedan. 3 descartada: las apps no leen la respuesta del ping |
+| Mejoras iOS | 1, 2 (`-gd-tab services/pastPeriods`), 3, 4 (tasa una vez), 6 (widget con período terminado), 8 (cola del reloj al cerrar sesión) hechas. 5 (tests de AutoMatch) queda: AutoMatch vive en App, fuera del target de tests. 7 (corrida de reglas esperando al servidor) queda |
+| I-UI-1, I-UI-2, I-UI-4 | Hechos | Capturas en el simulador |
+| I-UI-3 | No era un bug | El botón flotante reserva su espacio al final del scroll; en reposo tapa lo que está debajo, como en cualquier pantalla con botón flotante |
+| I-UI-5 | Hecho a medias, a propósito | "Elegí la tarjeta" en vez de "Agregar" gris. NO un toque directo: agregar a Tarjetas saca el cargo de la lista del banco, y un toque sin querer no debería hacerlo |
+| W-UI-2 / I-UI-6 | Descartado | Sin separador de miles fue decisión de Cristian del 2/10/2026 (`MoneyFormatter.swift`, `lib/money.ts`) |
+| W-UI-1, 3, 4, 5, 6, 7, 9, 10 | En curso | |
+| W-UI-8 | Espera a Cristian | ¿"Ciclo actual" en Estadísticas? |
