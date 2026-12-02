@@ -151,7 +151,9 @@ Rules of the chain:
   `shared/period-test-vectors.json`. The rules cannot check it — they have no
   date arithmetic — so they only enforce the shape: weekly → fortnightly, end
   date strictly later, start date and carried-in figure untouched, amount never
-  shrinking.
+  shrinking — and, since 2026-12-02, only for a period whose end date is at most
+  three days behind the server clock (the one under way or just ended), so a
+  settled period cannot be laid over the ones that followed.
 - **Stretching a period** is the second, and it exists to move which weekday the
   budget starts on. `endDate` moves out to a chosen date and NOTHING else
   changes — not `amountCents`, not `period`, not `rolloverCents`. It buys DAYS,
@@ -204,7 +206,8 @@ Rules of the chain:
   cannot be cut short and its expenses handed to something else.
 
   The arithmetic is `stretchPeriodTo`; the rules enforce only the shape (end
-  date strictly later, everything else identical), exactly as with extending.
+  date strictly later, everything else identical) and the same three-day fence
+  as extending, since 2026-12-02.
 - Changing `defaultBudget` affects only future, not-yet-materialized periods.
 - **Clients listen to the most recent 26 periods, not all of them** — half a
   year of weeks, a year of fortnights, and the same number on both so they
@@ -290,6 +293,14 @@ changed (Cristian's decision). After creation, none of what the bank said about 
 ever changes: `dismissedAt`, `ruleUndoneAt` and `assignedAt` are the only fields
 a client may write, and the charge may be deleted.
 
+**The same purchase on two days.** The email dates a charge by its timestamp,
+the notification by when the Shortcut ran; near midnight they can differ by a
+day and build two ids. Before creating, both writers look for the same amount
+and card under the neighbouring days' ids (`neighbours` in
+`shared/bank-charge-id-vectors.json`) and treat a hit as already filed. The
+ingestion also files no email older than 36 hours: past the clients' 48-hour
+sweep a re-read could otherwise file a settled purchase as pending again.
+
 **How a charge leaves.** Two different exits, deliberately not the same one:
 
 - **Matched** to an expense — stamped `assignedAt` + `dismissedAt` in the same
@@ -301,6 +312,15 @@ a client may write, and the charge may be deleted.
   create collides with it. The sweep takes it after 48 hours, by which time the
   email has long been read; a client older than the field sees it as an
   ordinary dismissal.
+- **Added to Tarjetas** — the same stamps, in the batch that creates the card
+  charge (since 2026-12-02; before, it deleted the charge, with the same
+  re-filing problem).
+- **Back to pending** — taking a verification back (clearing or changing an
+  expense's USD, or editing the AUD of a verified one) clears BOTH stamps on the
+  assigned charge with that USD dated within 3 days of the expense, the nearest
+  one (`shared/bank-charge-reopen-vectors.json`). The expense stores no charge
+  id, so the USD is the link. The rules accept exactly this: the stamps may be
+  removed, together.
 - **Dismissed** — `dismissedAt` is stamped and the charge disappears from the
   pending list, but the document stays. For 48 hours it is listed under
   *Descartados* with a Restore button, which clears the field; after that a

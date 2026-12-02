@@ -74,7 +74,9 @@ credit-card side estimates what the Argentine peso bill will be.
   grouping ("$1050.00", "US$ 186.90", "$ 241402.75").
 - Light and dark mode.
 - Works offline on iOS; pending writes show as pending.
-- Terminology the UI uses: período, presupuesto, "lo que queda", Historial,
+- Terminology the UI uses: período, presupuesto, "lo que queda", Gastos (the
+  list; "Historial" until 1/11/2026), ciclo (the days since the last "hacemos
+  las cuentas"),
   Tarjetas (resumen, cierre, vencimiento), Servicios, Datos, "hacemos las
   cuentas", cargos del banco.
 

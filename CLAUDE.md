@@ -59,6 +59,7 @@ submodule, retired on 2026-10-22. A broken import here fails silently, so
 - **Per-period budgets**: `defaultBudget` on the household is only a template. Each real period is a lazily materialized doc in `households/{id}/periodBudgets/{startDate}` recording its own `amountCents`, `period` type (weekly/fortnightly) and date range — an immutable historical record. Periods chain (each starts the day after the previous `endDate`); deterministic doc ID makes materialization idempotent. Changing the default only affects future (not-yet-materialized) periods; the current period is changed by editing its own doc. Editing the amount never moves boundaries, with three sanctioned exceptions, each fenced by its own branch in the rules and described in `shared/schema.md`: **stretching a week into a fortnight** (pushes `endDate` out by 7 days), **stretching a period** to a chosen later date (buys days, not money), and — the only move back — **starting the next period early**, which ends the period under way yesterday and creates the next from today in the same batch, so no day is ever left without a period. Expenses are never touched: they are bucketed by date, so the days re-bucket on their own.
 - **Servicios is a register of rules; the money lives in `expenses`.** A charged service is an ordinary expense in the `services` category whose note is the service's name — the screen links the two by that name (nothing stored) and offers to move the rule onto whatever was actually charged. The two figures at the top are this month's: what it costs, and how much has landed.
 - `/datos` is a GRID first: the range's expenses on screen with the export's own columns, sortable and filterable, and every export writes exactly what is on screen in that order. Importing a CSV lives in **Ajustes** (`components/import-expenses.tsx`) — it is the one control on either screen that writes rows.
+- **Web date fields are `components/ui/date-input.tsx`, not `<input type="date">`.** The native one formats by the BROWSER's language, so on an en-US browser every date read MM/DD/YYYY (Cristian, 1/12/2026). DateInput shows DD/MM/YYYY, keeps the text as typed until blur, and speaks YYYY-MM-DD like the native one. The onboarding's icon-only picker is the one native input left.
 - Exports live in `apps/web/src/lib/export/`: `pdf.ts` (jsPDF) and `spreadsheet.ts` (exceljs) render the SAME payload, so Excel/Sheets mirror the PDF. Every export carries both money columns (AUD + the bank's USD, blank when unverified) and a range with unverified expenses is only exported after the consent checkbox is ticked; `drive.ts` uploads the workbook to Drive converted to a Google Sheet (needs the Drive API enabled — see `docs/setup.md`). Both libraries are dynamically imported to stay out of the first-load bundle.
 
 ## Commands
@@ -100,6 +101,10 @@ All JS commands run from the repo root (pnpm workspace):
   directly instead of depending on the app — the app embeds the watchOS app, so
   the old `-scheme Gastos` needed the watchOS platform installed to run a
   unit test. Use `-scheme Gastos` to build or run the app itself.
+- `scripts/install-ios-bg.sh` — the same install, in the background: the
+  dotfiles' `upd` runs it after every full update (Cristian, 30/11/2026), so the
+  phone stays signed without anyone remembering. Never on "Manhattan"; the
+  phone is `iosDevice` in `scripts/project.json`. See `scripts/README.md`.
 - `pnpm install:ios` — build + **renovación forzada de la firma** +
   install en el iPhone. Instalar siempre renueva: el perfil del team gratuito se
   reusa, así que un build normal conserva el vencimiento viejo y cada instalación

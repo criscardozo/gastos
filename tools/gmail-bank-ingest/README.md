@@ -22,12 +22,12 @@ project's $0 infrastructure rule leaves no room for Cloud Functions or a server.
 | File | Role |
 |---|---|
 | `parse.js` | Pure parsing of one email. Shared verbatim between Apps Script and the vitest suite here — this is the risky part, so it is the tested part. |
-| `Code.gs` | The sweep: Gmail search → parse → Firestore create, plus the processed-message memory. Every run it finishes ends by stamping `households/{id}/ingestStatus/latest` (`ranAt`, `imported`), which the apps read to say when the trigger has stopped — see `shared/schema.md`. Until the pasted copy has this, the apps say nothing either way. |
+| `Code.gs` | The sweep: Gmail search → parse → Firestore create, plus the processed-message memory. Every run it finishes ends by stamping `households/{id}/ingestStatus/latest` (`ranAt`, `imported`, and `version` — `INGEST_VERSION` at the top of the file, a date to bump with every edit, which is the only way to tell which copy is pasted), which the apps read to say when the trigger has stopped — see `shared/schema.md`. Until the pasted copy has this, the apps say nothing either way. |
 | `config.js` | Repairs the service-account key on its way out of the Script Properties box, which is where this setup most often breaks. Tested, for the same reason. |
-| `ping.js` | Whether a manual "traer ahora" request counts as current. The entire safety of the public endpoint is this one comparison, so it lives apart from `Code.gs` and is tested. |
+| `ping.js` | Whether a manual "traer ahora" request counts as current — the entire safety of the public endpoint is that comparison —, the 30-second throttle that answers the public URL before it spends a token or a read, and the 36-hour cap on how old an email may be to be filed. Apart from `Code.gs` so they are tested. |
 | `appsscript.json` | The project manifest, pinning the OAuth scopes to **read-only** Gmail plus outbound HTTPS. Without it Apps Script asks for full mailbox access; with it the script cannot modify or delete a single email even by accident. |
 | `retry.test.js` | Loads `Code.gs` in a VM with Gmail stubbed, to prove the retry retries once and still raises a persistent failure. |
-| `ping.test.js` | The freshness window, including a stamp from the future. |
+| `ping.test.js` | The freshness window (including a stamp from the future), the throttle and the message-age cap. |
 | `fixtures/consumo-autorizado.html` | A real notification, with the cardholder name and card digits scrubbed. |
 
 `pnpm test:ingest` runs the parser, key and retry tests (25 of them, including
@@ -101,7 +101,7 @@ without breaking the other. The key file never goes near the repo — paste its
    | `SA_EMAIL` | `gmail-bank-ingest@qcris-gastos-diarios.iam.gserviceaccount.com` |
    | `SA_PRIVATE_KEY` | the key's `private_key`, newlines included |
    | `GMAIL_QUERY` | *(optional)* overrides the sender/subject search |
-   | `LOOKBACK_DAYS` | *(optional)* defaults to 7 |
+   | `LOOKBACK_DAYS` | *(optional)* defaults to 7. The search window only: a message older than 36 hours is skipped whatever this says |
 
 5. Run **`checkConfig`** once. It touches neither Gmail nor Firestore: it lists
    the properties, describes the key's shape (never the key itself) and does a
@@ -145,7 +145,10 @@ only allow to a MEMBER and only with the server's clock, and the endpoint
 ignores any ping without a stamp from the last two minutes (`ping.js`, tested).
 
 So the authorisation is that write, not the request. Somebody who finds the URL
-gets `{"status":"ignored"}` and costs one Firestore read. The alternative was a
+gets `{"status":"ignored"}` and costs one Firestore read — and since 2026-12-02
+at most one every 30 seconds: a ping inside that window answers
+`{"status":"throttled"}` before spending anything, so a loop against the URL
+cannot use up the free tier's daily reads. The alternative was a
 shared secret in the clients, which would have been theatre: the web bundle is
 public, so the secret would be too.
 

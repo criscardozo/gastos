@@ -366,4 +366,5 @@ open Gastos.xcodeproj
   launch is pointed at the emulators, so there is no path into it on a device.
   Then seed a household over the emulator's REST API and deep-link around the
   app: `xcrun simctl openurl booted gastos://cargos` (also `://nuevo`,
-  `://historial`).
+  `://historial`, `://resumen`). Screens off the tab bar are reached with
+  `-gd-tab services` or `-gd-tab pastPeriods` (DEBUG builds only).

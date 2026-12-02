@@ -27,7 +27,8 @@ client suggests which expense it paid for, learning the rate from pairs already
 verified.
 
 **Servicios** (recurring bills) and **Tarjetas de Crédito** (card charges grouped
-into statements) are on both too, behind a fourth tab on the phone. They were
+into statements) are on both too: Tarjetas is a tab on the phone, Servicios a
+button at the foot of Resumen (since 1/11/2026). They were
 web-only on purpose for a while — sat-down-with tasks rather than things you do
 at a checkout — and that stopped being true on 3/9/2026.
 
@@ -68,10 +69,14 @@ One-time console setup (Firebase/Vercel/Drive): see [`docs/setup.md`](docs/setup
 - Firestore **security rules are the security boundary**; client config is public.
 - **No Cloud Functions** — they require the paid plan. Anything that would want
   a server runs in a client or in the Apps Script.
-- Logic duplicated across Swift and TypeScript must pass the shared vectors:
-  [`period-test-vectors.json`](shared/period-test-vectors.json) for the calendar
-  arithmetic, [`bank-match-vectors.json`](shared/bank-match-vectors.json) for the
-  charge matcher. Change the vectors first.
+- Logic duplicated across Swift and TypeScript must pass the shared vectors in
+  [`shared/`](shared/) — the calendar arithmetic
+  ([`period-test-vectors.json`](shared/period-test-vectors.json)), the charge
+  matcher ([`bank-match-vectors.json`](shared/bank-match-vectors.json)), the bank
+  charge id and its neighbouring days, which charge a taken-back verification
+  reopens, card statements and taxes, the ARS rate, the bank inbox and USD
+  amounts, among others. Every `*-vectors.json` says in its `_comment` who runs
+  it. Change the vectors first.
 
 ## License
 
