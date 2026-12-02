@@ -482,4 +482,4 @@ nuevo) o, si es visual, mirado en captura.
 | W-UI-3, W-UI-4 | Hecho, v1.17.0 | Texto del panel del banco; filas sin candidato con solo "Elegir gasto", "Crear gasto" y "Descartar" |
 | W-UI-5, W-UI-6 | Hecho, v1.17.0 | Tarjeta de categorías a su altura; los desplegables con el estilo de los campos de la app |
 | W-UI-7, W-UI-9 | Hecho, v1.17.0 | Estadísticas sin "AUD" repetido; la semana en siete barras |
-| W-UI-8 | Espera a Cristian | ¿"Ciclo actual" en Estadísticas? |
+| W-UI-8 | Hecho, v1.18.0 | Cristian, 2/12: sí. "Ciclo actual" en Estadísticas, con la misma regla que Datos; E2E |
