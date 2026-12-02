@@ -66,8 +66,21 @@ overrides:
   #     advisories (csrf, mount, css, RegExpRouter, form validator) and three
   #     node-server ones (path parsing, serveStatic, WebSocket crash). Reached
   #     through firebase-tools' MCP SDK, which this project never starts.
+  #   qs raised to <6.16.1 on 2/12/2026: stringify with arrayFormat 'comma'
+  #     throws on crafted input (medium).
+  #   ws <8.23.0 (high), websocket-driver <0.8.0 (critical) and cross-spawn
+  #     <7.1.0 (critical, Windows only), added 2/12/2026: a pong flood that
+  #     exhausts memory, message corruption in the frame parser, and command
+  #     injection through batch files. ws and websocket-driver are the
+  #     emulator's and firebase-tools' sockets; cross-spawn is how tooling
+  #     starts processes. websocket-driver crosses 0.7 -> 0.8, which is a
+  #     "major" under 0.x rules, but faye-websocket's own next release only
+  #     widens its range to >=0.8.0 with no code change around it.
   fast-uri: ^3.1.9
-  qs: ^6.16.0
+  qs: ^6.16.1
+  ws: ^8.23.0
+  websocket-driver: ^0.8.0
+  cross-spawn: ^7.1.0
   fast-xml-parser: ^5.12.0
   hono: ^4.13.16
   '@hono/node-server': ^2.1.6
@@ -107,6 +120,13 @@ overrides:
   #     JSON. The only JSON it parses is this household's own Firestore export,
   #     written by our own backup script. Worst case is our own backup running
   #     slow.
+  #   minimatch 9.0.9 (tolerable_risk, 2/12/2026): a DoS through globparts
+  #     amplification and escape() matching more or less than the literal.
+  #     The fix exists only in 11.x; 9.x comes from glob 10, which
+  #     firebase-tools (latest 15.37 still asks ^10.5) and Google's auth
+  #     libraries pin. Every pattern it sees is a constant in those tools'
+  #     own source, never input. The other copy, 10.2.6 via typescript-eslint,
+  #     went away by moving typescript-eslint to 8.74, which asks ^11.
   # If any parent ever ships a same-major fix, delete the dismissal and put the
   # override here instead.
 
