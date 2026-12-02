@@ -1725,6 +1725,15 @@ test("Datos records the day the accounts were done, and keeps the history", asyn
   await page.getByRole("button", { name: /Historial · 2 veces/ }).click();
   await expect(page.getByText("1 sept")).toBeVisible();
 
+  // Estadísticas offers the same cycle (Cristian, 2/12/2026). Today's
+  // reckoning means it has no days yet, and it says so instead of drawing an
+  // empty month.
+  await page.goto("/estadisticas");
+  await page.getByRole("tab", { name: "Ciclo actual" }).click();
+  await expect(page.getByText(/el ciclo nuevo empieza mañana/)).toBeVisible({ timeout: 20_000 });
+  await page.goto("/datos");
+  await expect(page.getByText("Hechas hoy")).toBeVisible({ timeout: 20_000 });
+
   // A mistaken press can be taken back.
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(page.getByRole("button", { name: "Hacemos las cuentas hoy" })).toBeVisible();
@@ -1733,6 +1742,12 @@ test("Datos records the day the accounts were done, and keeps the history", asyn
   await expect(page.getByText(/Últimas: martes 1 de septiembre/)).toBeVisible({
     timeout: 20_000,
   });
+
+  // With the last reckoning on 1/9, Estadísticas' cycle runs from 2/9 to today.
+  await page.goto("/estadisticas");
+  await page.getByRole("tab", { name: "Ciclo actual" }).click();
+  await expect(page.getByText(/^2 sept – /)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/no pudimos leer|empieza mañana/i)).toHaveCount(0);
 });
 
 test("renaming a category keeps it out of the budget", async ({

@@ -7,6 +7,8 @@
 // in lib/stats.ts. Charts are divs and hand-written SVG: no charting library,
 // same rule as the dashboard's trend bars.
 
+import { useReckonings } from "@/components/reckonings";
+import { currentCycle } from "@/lib/reckoning-cycle";
 import { DateInput } from "@/components/ui/date-input";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -59,6 +61,7 @@ import {
 type RangePreset =
   | "period"
   | "month"
+  | "cycle"
   | "quarter"
   | "semester"
   | "year"
@@ -92,6 +95,13 @@ export default function StatsPage() {
   const [dailyMode, setDailyMode] = useState<"bars" | "line">("line");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
+  // "Ciclo actual", as in Datos: the days since the household last did the
+  // accounts (Cristian, 2/12/2026). The same read and the same rule.
+  const reckonings = useReckonings(household?.id ?? null);
+  const cycle =
+    preset === "cycle" && today !== null && reckonings.entries !== null
+      ? currentCycle(reckonings.entries, today)
+      : null;
 
   const range = useMemo<PeriodRange | null>(() => {
     if (preset === "custom") {
@@ -102,6 +112,7 @@ export default function StatsPage() {
     }
     if (today === null) return null;
     if (preset === "month") return monthRange(today);
+    if (preset === "cycle") return cycle?.kind === "range" ? cycle.range : null;
     if (preset === "quarter") {
       return { startDate: addDays(today, -89), endDate: today };
     }
@@ -112,7 +123,7 @@ export default function StatsPage() {
     if (preset === "year") return monthsBackRange(today, 12);
     const p = currentPeriod ?? periods[periods.length - 1] ?? null;
     return p === null ? null : { startDate: p.startDate, endDate: p.endDate };
-  }, [preset, today, customFrom, customTo, currentPeriod, periods]);
+  }, [preset, today, customFrom, customTo, currentPeriod, periods, cycle]);
 
   /**
    * What to call the range on screen. A calendar month gets its own name
@@ -125,7 +136,9 @@ export default function StatsPage() {
       : t(
           preset === "period"
             ? "rangePeriod"
-            : preset === "quarter"
+            : preset === "cycle"
+              ? "rangeCycle"
+              : preset === "quarter"
               ? "rangeQuarter"
               : preset === "semester"
                 ? "rangeSemester"
@@ -240,6 +253,7 @@ export default function StatsPage() {
           options={[
             { value: "period", label: t("rangePeriod") },
             { value: "month", label: t("rangeMonth") },
+            { value: "cycle", label: t("rangeCycle") },
             { value: "quarter", label: t("rangeQuarter") },
             { value: "semester", label: t("rangeSemester") },
             { value: "year", label: t("rangeYear") },
@@ -272,7 +286,13 @@ export default function StatsPage() {
         )}
       </div>
 
-      {state.loading && (
+      {preset === "cycle" && reckonings.failed && (
+        <span className="text-[13px] font-semibold text-over-text">{t("cycleUnknown")}</span>
+      )}
+      {cycle?.kind === "startsTomorrow" && (
+        <span className="text-[13px] text-ink-3">{t("cycleStartsTomorrow")}</span>
+      )}
+      {(state.loading || (preset === "cycle" && reckonings.entries === null && !reckonings.failed)) && (
         <span className="text-[13px] text-ink-3">{t("loading")}</span>
       )}
       {state.failed && (
