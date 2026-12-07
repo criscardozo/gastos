@@ -409,9 +409,14 @@ struct ServiceDoc: Codable, Identifiable, Equatable, DueRule {
     var interval: ServiceInterval
     /// 1...31, the day of the month it is due.
     var dueDay: Int
-    /// 1...12. Required unless monthly, absent when monthly (every month is a
-    /// due month, so there is nothing to anchor).
+    /// 1...12. Required unless monthly or fortnightly, absent on those two
+    /// (both fall in every month, so there is nothing to anchor).
     var anchorMonth: Int?
+    /// `YYYY-MM-DD`, fortnightly only: one date it falls due. The rules keep
+    /// its day equal to `dueDay`, which is how a web build that predates
+    /// fortnightly reads the bill (monthly on that day). An iPhone build that
+    /// predates it cannot decode the interval and skips the document.
+    var anchorDate: String?
     var paidWith: PaidWith
     var createdBy: String
     @ServerTimestamp var createdAt: Date?

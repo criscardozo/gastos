@@ -735,19 +735,28 @@ service cloud.firestore {
       }
 
       function isValidService(data) {
-        return data.keys().hasOnly(['name', 'amountAudCents', 'amountUsdCents', 'interval', 'dueDay', 'anchorMonth', 'paidWith', 'createdBy', 'createdAt', 'updatedAt'])
+        return data.keys().hasOnly(['name', 'amountAudCents', 'amountUsdCents', 'interval', 'dueDay', 'anchorMonth', 'anchorDate', 'paidWith', 'createdBy', 'createdAt', 'updatedAt'])
           && data.keys().hasAll(['name', 'interval', 'dueDay', 'paidWith', 'createdBy', 'createdAt', 'updatedAt'])
           && data.name is string
           && data.name.size() >= 1 && data.name.size() <= 80
           && isValidServiceAmounts(data)
-          && data.interval in ['monthly', 'bimonthly', 'quarterly', 'biannual', 'yearly']
+          && data.interval in ['fortnightly', 'monthly', 'bimonthly', 'quarterly', 'biannual', 'yearly']
           && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 31
           // Monthly needs no anchor and must not carry a stale one; every other
-          // interval is meaningless without knowing which month it lands on.
-          && (data.interval == 'monthly'
+          // month interval is meaningless without knowing which month it lands
+          // on. Fortnightly lands in every month, so it has no anchorMonth.
+          && (data.interval in ['monthly', 'fortnightly']
               ? !('anchorMonth' in data)
               : (data.anchorMonth is int
                  && data.anchorMonth >= 1 && data.anchorMonth <= 12))
+          // Fortnightly counts fourteen days from one real due date, and only
+          // it carries one. Its dueDay must be that date's day: a client that
+          // predates fortnightly reads the bill as monthly on dueDay, and the
+          // two must not tell different stories.
+          && (data.interval == 'fortnightly'
+              ? (isCalendarDate(data.anchorDate)
+                 && int(data.anchorDate[8:10]) == data.dueDay)
+              : !('anchorDate' in data))
           && data.paidWith in ['debit', 'credit']
           && data.createdBy is string;
       }

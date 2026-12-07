@@ -62,7 +62,7 @@ describe("a recurring rule and the service it pays", () => {
     expect(ready).toHaveLength(1);
     expect(ready[0].rule.id).toBe("rule-yt");
 
-    const statuses = serviceStatuses([youtube], [fileAsExpense(ready[0])], 8);
+    const statuses = serviceStatuses([youtube], [fileAsExpense(ready[0])], 2026, 8);
     const status = statuses.get("svc-yt");
     expect(status?.charge?.id).toBe("auto-gmail-yt");
     // And the amounts agree, so the screen says nothing is off.
@@ -75,14 +75,14 @@ describe("a recurring rule and the service it pays", () => {
     // the service quietly still says it has not been charged.
     const merchantNoted = { ...rule, note: "Google Youtubepremium" };
     const { ready } = claimCharges([charge], [merchantNoted], null);
-    const statuses = serviceStatuses([youtube], [fileAsExpense(ready[0])], 8);
+    const statuses = serviceStatuses([youtube], [fileAsExpense(ready[0])], 2026, 8);
     expect(statuses.get("svc-yt")?.charge).toBeNull();
   });
 
   it("ignores case and accents between the two, like the rest of the app", () => {
     const noisy = { ...rule, note: "  yóutube  " };
     const { ready } = claimCharges([charge], [noisy], null);
-    const statuses = serviceStatuses([youtube], [fileAsExpense(ready[0])], 8);
+    const statuses = serviceStatuses([youtube], [fileAsExpense(ready[0])], 2026, 8);
     expect(statuses.get("svc-yt")?.charge?.id).toBe("auto-gmail-yt");
   });
 });

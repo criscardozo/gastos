@@ -772,14 +772,19 @@ export interface ServiceInput {
   interval: ServiceInterval;
   dueDay: number;
   paidWith: PaidWith;
-  /** Ignored when the interval is monthly — see below. */
+  /** Ignored when the interval is monthly or fortnightly — see below. */
   anchorMonth: number | null;
+  /** `YYYY-MM-DD`. Fortnightly only, and required there; ignored otherwise. */
+  anchorDate: string | null;
 }
 
 /**
  * The exact field set the rules validate: an absent amount must be ABSENT, not
  * null (the rules type-check every key that is present), and `anchorMonth` is
- * forbidden on a monthly service and required on every other interval.
+ * forbidden on a monthly or fortnightly service and required on every other
+ * interval. `anchorDate` is the fortnightly one's, and only its. An update
+ * merges, so `updateService` deletes whichever of the optional keys this set
+ * leaves out — a bill moved off fortnightly must not keep its old date.
  */
 function serviceFields(input: ServiceInput): Record<string, unknown> {
   return {
@@ -792,8 +797,11 @@ function serviceFields(input: ServiceInput): Record<string, unknown> {
       : {}),
     interval: input.interval,
     dueDay: input.dueDay,
-    ...(input.interval !== "monthly"
+    ...(input.interval !== "monthly" && input.interval !== "fortnightly"
       ? { anchorMonth: input.anchorMonth ?? 1 }
+      : {}),
+    ...(input.interval === "fortnightly" && input.anchorDate !== null
+      ? { anchorDate: input.anchorDate }
       : {}),
     paidWith: input.paidWith,
   };
@@ -832,6 +840,7 @@ export async function updateService(
     ...("amountAudCents" in fields ? {} : { amountAudCents: deleteField() }),
     ...("amountUsdCents" in fields ? {} : { amountUsdCents: deleteField() }),
     ...("anchorMonth" in fields ? {} : { anchorMonth: deleteField() }),
+    ...("anchorDate" in fields ? {} : { anchorDate: deleteField() }),
     updatedAt: serverTimestamp(),
   });
 }

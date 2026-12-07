@@ -452,9 +452,10 @@ this one simply follows. See `apps/web/src/lib/services.ts`.
 | `name` | string | 1..80, e.g. `"Netflix"` |
 | `amountAudCents` | int \| absent | > 0. What it costs in AUD |
 | `amountUsdCents` | int \| absent | > 0. What it costs in USD |
-| `interval` | `"monthly"` \| `"bimonthly"` \| `"quarterly"` \| `"biannual"` \| `"yearly"` | How often it falls due |
-| `dueDay` | int | 1..31. Day of the month it is due |
-| `anchorMonth` | int \| absent | 1..12. Which month the cycle lands on. **Required unless `interval == "monthly"`**, absent when monthly (every month is a due month, so there is nothing to anchor) |
+| `interval` | `"fortnightly"` \| `"monthly"` \| `"bimonthly"` \| `"quarterly"` \| `"biannual"` \| `"yearly"` | How often it falls due |
+| `dueDay` | int | 1..31. Day of the month it is due. On a fortnightly service it must equal `anchorDate`'s day (see below) |
+| `anchorMonth` | int \| absent | 1..12. Which month the cycle lands on. **Required unless `interval` is `"monthly"` or `"fortnightly"`**, absent on those two (both fall in every month, so there is nothing to anchor) |
+| `anchorDate` | string `YYYY-MM-DD` \| absent | **Fortnightly only, and required there.** Any one date the bill falls due; the cycle runs every 14 days from it, forwards and backwards |
 | `paidWith` | `"debit"` \| `"credit"` | Which card it is charged to |
 | `createdBy` | uid | Attribution only; either member may edit or delete |
 | `createdAt`, `updatedAt` | timestamp | Server timestamps |
@@ -471,6 +472,16 @@ the moment the month turned. `dueDay` + `interval` (+ `anchorMonth`) is a rule,
 and the next occurrence is computed from today in the household timezone, so it
 is right forever without anyone maintaining it. A `dueDay` past the end of a
 short month clamps to that month's last day (31 → 28, 29 or 30).
+
+**Fortnightly is the one interval a day of the month cannot express** — fourteen
+days drift two or three days a month — so it stores a real date instead and
+falls due two or three times in a month. Each due date counts once in what the
+month costs, and at most that many of its charges count in what has landed.
+Its `dueDay` is kept equal to `anchorDate`'s day, enforced by the rules,
+because a client that predates fortnightly is the reader it is for: the web
+reads an unknown interval as monthly on `dueDay`, and the iPhone skips the
+document. The cases both platforms run are `shared/service-due-vectors.json`
+(added 2026-12-07, v1.19.0).
 
 ### `households/{householdId}/cardStatements/{closingDate}`
 

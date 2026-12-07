@@ -3,16 +3,18 @@
 // The one piece of real logic here is WHEN a service falls due. A stored date
 // would be wrong the moment the month turned, so a service stores a rule
 // (`dueDay` + `interval`, plus `anchorMonth` for anything less frequent than
-// monthly) and the date is derived from today. That way nobody has to maintain
-// it and both members always see the same answer.
+// monthly, or `anchorDate` for a fortnightly one) and the date is derived from
+// today. That way nobody has to maintain it and both members always see the
+// same answer. The cases both platforms run are shared/service-due-vectors.json.
 //
 // Pure module: no Firebase, no React. Dates are the same zero-padded
 // "YYYY-MM-DD" calendar strings the rest of the app uses, computed against a
 // `today` the caller resolves in the HOUSEHOLD timezone.
 
-import { daysBetween, daysInMonth } from "./periods";
+import { addDays, daysBetween, daysInMonth } from "./periods";
 
 export type ServiceInterval =
+  | "fortnightly"
   | "monthly"
   | "bimonthly"
   | "quarterly"
@@ -22,6 +24,7 @@ export type ServiceInterval =
 export type PaidWith = "debit" | "credit";
 
 export const SERVICE_INTERVALS: readonly ServiceInterval[] = [
+  "fortnightly",
   "monthly",
   "bimonthly",
   "quarterly",
@@ -36,11 +39,24 @@ export interface DueRule {
   dueDay: number;
   /** 1..12 — which month the cycle lands on. Null/absent when monthly. */
   anchorMonth?: number | null;
+  /**
+   * `YYYY-MM-DD`, fortnightly only: any one date the bill falls due. A
+   * fortnight cannot be told from a day of the month — it drifts two or three
+   * days a month — so it needs a real date to count fourteen days from.
+   */
+  anchorDate?: string | null;
 }
 
-/** How many months apart two consecutive due dates are. */
+/** Days between two consecutive due dates of a fortnightly bill. */
+const FORTNIGHT_DAYS = 14;
+
+/**
+ * How many months apart two consecutive due dates are. A fortnightly bill
+ * falls in every month, so for the month walk below it behaves as monthly.
+ */
 export function intervalMonths(interval: ServiceInterval): number {
   switch (interval) {
+    case "fortnightly":
     case "monthly":
       return 1;
     case "bimonthly":
@@ -84,6 +100,16 @@ function isDueMonth(rule: DueRule, month: number): boolean {
  * already passed, the next one is exactly `step` months away.
  */
 export function nextDueDate(rule: DueRule, today: string): string {
+  if (rule.interval === "fortnightly") {
+    // The anchor is one due date of the cycle, not where it starts, so the
+    // cycle runs backwards from it too: an anchor typed as "the next one,
+    // in three weeks" still has a due date this week.
+    const anchor = rule.anchorDate ?? today;
+    const offset = daysBetween(anchor, today);
+    const ahead =
+      ((-offset % FORTNIGHT_DAYS) + FORTNIGHT_DAYS) % FORTNIGHT_DAYS;
+    return addDays(today, ahead);
+  }
   const step = intervalMonths(rule.interval);
   let year = Number(today.slice(0, 4));
   let month = Number(today.slice(5, 7));
@@ -130,6 +156,30 @@ export function isDueInMonth(rule: DueRule, month: number): boolean {
 }
 
 /**
+ * How many times the rule falls due in a calendar month: 0 or 1 for the month
+ * intervals, 2 or 3 for a fortnightly bill. The year matters only for the
+ * fortnightly one, whose dates do not repeat from one year to the next.
+ */
+export function dueCountInMonth(
+  rule: DueRule,
+  year: number,
+  month: number,
+): number {
+  if (rule.interval !== "fortnightly") return isDueMonth(rule, month) ? 1 : 0;
+  const first = `${year.toString().padStart(4, "0")}-${month
+    .toString()
+    .padStart(2, "0")}-01`;
+  const last = `${first.slice(0, 8)}${daysInMonth(year, month)
+    .toString()
+    .padStart(2, "0")}`;
+  let count = 0;
+  for (let due = nextDueDate(rule, first); due <= last; due = addDays(due, FORTNIGHT_DAYS)) {
+    count += 1;
+  }
+  return count;
+}
+
+/**
  * Case- and accent-insensitive comparison key for a name.
  *
  * The link between a service and the expense that paid it is the NAME, because
@@ -163,8 +213,15 @@ export interface ChargeLike {
 export interface ServiceStatus {
   /** Falls due in the month being looked at. */
   dueThisMonth: boolean;
-  /** The expense that paid it this month, when there is one. */
+  /** How many times it falls due that month: 1 for most, 2 or 3 fortnightly. */
+  dueCount: number;
+  /** The expense that paid it this month, when there is one — the earliest. */
   charge: ChargeLike | null;
+  /**
+   * Every expense that paid it this month, earliest first. One for a monthly
+   * bill; a fortnightly one is paid two or three times and each one counts.
+   */
+  charges: ChargeLike[];
   /**
    * The expense disagrees with the amount on file. Null when there is nothing
    * to compare — no charge yet, or a service quoted only in USD, which an AUD
@@ -189,32 +246,37 @@ export interface ServiceStatus {
 export function serviceStatuses(
   services: readonly ServiceLike[],
   expenses: readonly ChargeLike[],
+  year: number,
   month: number,
 ): Map<string, ServiceStatus> {
-  const charges = new Map<string, ChargeLike>();
+  const charges = new Map<string, ChargeLike[]>();
   for (const expense of expenses) {
     if (expense.categoryId !== SERVICES_CATEGORY_ID) continue;
     const key = nameKey(expense.note);
     if (key === "") continue;
-    // First one wins, by date then id, so two charges for the same service in
-    // one month give a stable answer rather than whichever arrived last.
-    const previous = charges.get(key);
-    if (
-      previous === undefined ||
-      expense.date < previous.date ||
-      (expense.date === previous.date && expense.id < previous.id)
-    ) {
-      charges.set(key, expense);
-    }
+    const list = charges.get(key) ?? [];
+    list.push(expense);
+    charges.set(key, list);
+  }
+  // Earliest first, by date then id, so two charges for the same service in
+  // one month give a stable answer rather than whichever arrived last.
+  for (const list of charges.values()) {
+    list.sort((a, b) =>
+      a.date === b.date ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.date < b.date ? -1 : 1,
+    );
   }
 
   const out = new Map<string, ServiceStatus>();
   for (const service of services) {
-    const charge = charges.get(nameKey(service.name)) ?? null;
+    const paid = charges.get(nameKey(service.name)) ?? [];
+    const charge = paid[0] ?? null;
     const expected = service.amountAudCents ?? null;
+    const dueCount = dueCountInMonth(service, year, month);
     out.set(service.id, {
-      dueThisMonth: isDueMonth(service, month),
+      dueThisMonth: dueCount > 0,
+      dueCount,
       charge,
+      charges: paid,
       differenceCents:
         charge === null || expected === null
           ? null
@@ -238,7 +300,7 @@ export interface MonthTotals {
   /** What has actually been charged so far, from the expenses. */
   chargedAudCents: number;
   chargedUsdCents: number;
-  /** How many of the month's services have been charged, out of how many. */
+  /** How many of the month's due dates have been charged, out of how many. */
   chargedCount: number;
   dueCount: number;
 }
@@ -272,16 +334,22 @@ export function monthTotals(
   for (const service of services) {
     const status = statuses.get(service.id);
     if (status === undefined || !status.dueThisMonth) continue;
-    totals.dueCount += 1;
-    totals.dueAudCents += service.amountAudCents ?? 0;
-    totals.dueUsdCents += service.amountUsdCents ?? 0;
+    // Each due date counts once: a fortnightly bill owes its amount two or
+    // three times a month, and the figure has to say so.
+    const times = status.dueCount;
+    totals.dueCount += times;
+    totals.dueAudCents += (service.amountAudCents ?? 0) * times;
+    totals.dueUsdCents += (service.amountUsdCents ?? 0) * times;
     if (service.amountAudCents == null) {
-      totals.dueUsdOnlyCents += service.amountUsdCents ?? 0;
+      totals.dueUsdOnlyCents += (service.amountUsdCents ?? 0) * times;
     }
-    if (status.charge !== null) {
+    // At most one charge per due date, so a duplicate does not inflate what
+    // has landed — the same rule a monthly bill always had, with "one" now
+    // being "as many as it falls due".
+    for (const charge of status.charges.slice(0, times)) {
       totals.chargedCount += 1;
-      totals.chargedAudCents += status.charge.amountCents;
-      totals.chargedUsdCents += status.charge.usdCents ?? 0;
+      totals.chargedAudCents += charge.amountCents;
+      totals.chargedUsdCents += charge.usdCents ?? 0;
     }
   }
   return totals;

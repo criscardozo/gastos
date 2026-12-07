@@ -131,7 +131,12 @@ export default function ServicesPage() {
     () =>
       today === null
         ? new Map<string, ServiceStatus>()
-        : serviceStatuses(services, expenses, Number(today.slice(5, 7))),
+        : serviceStatuses(
+            services,
+            expenses,
+            Number(today.slice(0, 4)),
+            Number(today.slice(5, 7)),
+          ),
     [services, expenses, today],
   );
 
@@ -315,6 +320,13 @@ export default function ServicesPage() {
           const days = today !== null ? daysUntilDue(service, today) : null;
           const status = statuses.get(service.id);
           const charged = status?.charge ?? null;
+          // A fortnightly bill is paid two or three times a month: the row
+          // says how many of them have landed and dates the latest, where a
+          // monthly one has the single charge to show.
+          const landed = status
+            ? status.charges.slice(0, status.dueCount)
+            : [];
+          const latest = landed[landed.length - 1] ?? charged;
           // Only a difference worth a person's attention. Zero means the bill
           // came in exactly as expected, which needs no words.
           const off = status?.differenceCents ?? 0;
@@ -378,7 +390,7 @@ export default function ServicesPage() {
                     <span className="text-[11.5px] font-semibold text-ink-3">
                       {t("notThisMonth")}
                     </span>
-                  ) : charged !== null ? (
+                  ) : charged !== null && latest !== null ? (
                     <>
                       <Icon
                         name="check_circle"
@@ -388,11 +400,16 @@ export default function ServicesPage() {
                       <span className="text-[11.5px] font-semibold text-good-text">
                         {t("chargedOn", {
                           date: formatShortDateInYear(
-                            charged.date,
-                            today ?? charged.date,
+                            latest.date,
+                            today ?? latest.date,
                             locale,
                           ),
                         })}
+                        {status.dueCount > 1 &&
+                          ` · ${t("chargedOfDue", {
+                            charged: landed.length,
+                            due: status.dueCount,
+                          })}`}
                       </span>
                     </>
                   ) : (
@@ -471,6 +488,7 @@ export default function ServicesPage() {
                               interval: service.interval,
                               dueDay: service.dueDay,
                               anchorMonth: service.anchorMonth,
+                              anchorDate: service.anchorDate,
                               paidWith: service.paidWith,
                             }),
                           )

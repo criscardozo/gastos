@@ -191,7 +191,7 @@ describe("nameKey", () => {
 
 describe("serviceStatuses", () => {
   it("links an expense to the service whose name it carries", () => {
-    const status = serviceStatuses([netflix], [charge()], 9).get("s1")!;
+    const status = serviceStatuses([netflix], [charge()], 2026, 9).get("s1")!;
     expect(status.charge?.id).toBe("e1");
     expect(status.differenceCents).toBe(0);
   });
@@ -201,16 +201,14 @@ describe("serviceStatuses", () => {
     // bill as paid. The category is what makes the note mean something.
     const status = serviceStatuses(
       [netflix],
-      [charge({ categoryId: "entertainment" })],
-      9,
-    ).get("s1")!;
+      [charge({ categoryId: "entertainment" })], 2026, 9).get("s1")!;
     expect(status.charge).toBeNull();
   });
 
   it("reports what the bill actually came to when it differs", () => {
     // 25,99 charged against 22,99 on file: the expense is the truth, and the
     // screen offers to move the service to it.
-    const status = serviceStatuses([netflix], [charge({ amountCents: 2599 })], 9)
+    const status = serviceStatuses([netflix], [charge({ amountCents: 2599 })], 2026, 9)
       .get("s1")!;
     expect(status.differenceCents).toBe(300);
   });
@@ -219,17 +217,17 @@ describe("serviceStatuses", () => {
     // An AUD expense cannot contradict a USD-only figure, so the honest answer
     // is null rather than a difference measured against zero.
     const usdOnly = { ...netflix, amountAudCents: null };
-    const status = serviceStatuses([usdOnly], [charge()], 9).get("s1")!;
+    const status = serviceStatuses([usdOnly], [charge()], 2026, 9).get("s1")!;
     expect(status.charge?.id).toBe("e1");
     expect(status.differenceCents).toBeNull();
   });
 
   it("knows which services this month even charges", () => {
     // Quarterly from March: due in September, not in October.
-    expect(serviceStatuses([insurance], [], 9).get("s2")!.dueThisMonth).toBe(true);
-    expect(serviceStatuses([insurance], [], 10).get("s2")!.dueThisMonth).toBe(false);
+    expect(serviceStatuses([insurance], [], 2026, 9).get("s2")!.dueThisMonth).toBe(true);
+    expect(serviceStatuses([insurance], [], 2026, 10).get("s2")!.dueThisMonth).toBe(false);
     // Monthly is due every month, whatever the anchor says.
-    expect(serviceStatuses([netflix], [], 10).get("s1")!.dueThisMonth).toBe(true);
+    expect(serviceStatuses([netflix], [], 2026, 10).get("s1")!.dueThisMonth).toBe(true);
   });
 
   it("picks the same charge every time when a name appears twice", () => {
@@ -239,14 +237,14 @@ describe("serviceStatuses", () => {
       charge({ id: "b", date: "2026-09-20", amountCents: 2599 }),
       charge({ id: "a", date: "2026-09-07", amountCents: 2299 }),
     ];
-    expect(serviceStatuses([netflix], charges, 9).get("s1")!.charge?.id).toBe("a");
+    expect(serviceStatuses([netflix], charges, 2026, 9).get("s1")!.charge?.id).toBe("a");
     expect(
-      serviceStatuses([netflix], [...charges].reverse(), 9).get("s1")!.charge?.id,
+      serviceStatuses([netflix], [...charges].reverse(), 2026, 9).get("s1")!.charge?.id,
     ).toBe("a");
   });
 
   it("ignores an expense with an empty note", () => {
-    const status = serviceStatuses([netflix], [charge({ note: "  " })], 9).get("s1")!;
+    const status = serviceStatuses([netflix], [charge({ note: "  " })], 2026, 9).get("s1")!;
     expect(status.charge).toBeNull();
   });
 });
@@ -258,7 +256,7 @@ describe("monthTotals", () => {
     // October: Netflix yes, the quarterly insurance no. The old "per month"
     // average put a twelfth of every bill into every month, which is why it
     // could never be reconciled against a real month.
-    const statuses = serviceStatuses(services, [], 10);
+    const statuses = serviceStatuses(services, [], 2026, 10);
     const totals = monthTotals(services, statuses);
     expect(totals.dueCount).toBe(1);
     expect(totals.dueAudCents).toBe(2299);
@@ -278,17 +276,17 @@ describe("monthTotals", () => {
       dueDay: 5,
     };
     const all = [...services, usdOnly];
-    const totals = monthTotals(all, serviceStatuses(all, [], 10));
+    const totals = monthTotals(all, serviceStatuses(all, [], 2026, 10));
     expect(totals.dueAudCents).toBe(2299);
     expect(totals.dueUsdCents).toBe(3499);
     expect(totals.dueUsdOnlyCents).toBe(2000);
     // Netflix carries both prices, so it is NOT "USD only".
-    const both = monthTotals(services, serviceStatuses(services, [], 10));
+    const both = monthTotals(services, serviceStatuses(services, [], 2026, 10));
     expect(both.dueUsdOnlyCents).toBe(0);
   });
 
   it("adds the quarterly one in its own month", () => {
-    const statuses = serviceStatuses(services, [], 9);
+    const statuses = serviceStatuses(services, [], 2026, 9);
     const totals = monthTotals(services, statuses);
     expect(totals.dueCount).toBe(2);
     expect(totals.dueAudCents).toBe(62299);
@@ -298,7 +296,7 @@ describe("monthTotals", () => {
     // Netflix came in at 25,99 rather than 22,99: due says what is on file,
     // charged says what the bank did, and they disagree on purpose.
     const charges = [charge({ amountCents: 2599, usdCents: 1700 })];
-    const statuses = serviceStatuses(services, charges, 9);
+    const statuses = serviceStatuses(services, charges, 2026, 9);
     const totals = monthTotals(services, statuses);
     expect(totals.dueAudCents).toBe(62299);
     expect(totals.chargedAudCents).toBe(2599);
@@ -311,7 +309,7 @@ describe("monthTotals", () => {
     // A quarterly bill paid in the wrong month is somebody's mistake, not a
     // reason for the month's total to grow.
     const charges = [charge({ note: "Seguro", amountCents: 60000 })];
-    const totals = monthTotals(services, serviceStatuses(services, charges, 10));
+    const totals = monthTotals(services, serviceStatuses(services, charges, 2026, 10));
     expect(totals.chargedAudCents).toBe(0);
     expect(totals.dueAudCents).toBe(2299);
   });

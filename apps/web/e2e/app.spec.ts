@@ -1940,7 +1940,7 @@ test("services and card statements keep their own books", async ({ page }) => {
   // one is empty and the other is the whole month.
   await expect(page.getByText("A pagar este mes")).toBeVisible();
   await expect(page.getByText("Cobrado este mes")).toBeVisible();
-  await expect(page.getByText("0 de 1 servicios del mes")).toBeVisible();
+  await expect(page.getByText("0 de 1 cobros del mes")).toBeVisible();
   await expect(page.getByText("Todavía no se cobró")).toBeVisible();
 
   // A yearly service needs a month to anchor its cycle; a monthly one must not
@@ -1952,6 +1952,25 @@ test("services and card statements keep their own books", async ({ page }) => {
   await page.getByLabel("Frecuencia").selectOption("monthly");
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText(/Mensual/).first()).toBeVisible();
+
+  // Every two weeks is a date, not a day of the month: the day and month
+  // fields give way to one date it falls due (today, by default), and the
+  // month owes it two or three times.
+  await page.getByText("Netflix").click();
+  await page.getByLabel("Frecuencia").selectOption("fortnightly");
+  await expect(page.getByLabel("Día de vencimiento")).toBeHidden();
+  await expect(page.getByLabel("Vence el")).toBeVisible();
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText(/Cada 2 semanas/).first()).toBeVisible();
+  await expect(page.getByText(/^0 de [23] cobros del mes$/)).toBeVisible();
+
+  // And back: the update merges, so the anchor date has to be deleted or the
+  // rules refuse a monthly bill that still carries one.
+  await page.getByText("Netflix").click();
+  await page.getByLabel("Frecuencia").selectOption("monthly");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText(/Mensual/).first()).toBeVisible();
+  await expect(page.getByText("0 de 1 cobros del mes")).toBeVisible();
 
   /* ── Tarjetas ────────────────────────────────────────────────────────── */
 
@@ -2475,7 +2494,7 @@ test("a service is reconciled against the expense that paid it", async ({
   await page.getByRole("button", { name: "Guardar" }).click();
 
   await expect(page.getByText("Todavía no se cobró")).toBeVisible();
-  await expect(page.getByText("0 de 1 servicios del mes")).toBeVisible();
+  await expect(page.getByText("0 de 1 cobros del mes")).toBeVisible();
 
   // A fresh household is seeded WITH the Servicios category, so there is
   // nothing to prompt about.
@@ -2518,7 +2537,7 @@ test("a service is reconciled against the expense that paid it", async ({
   // register says 45,00, the bank said 48,50.
   await page.getByRole("link", { name: "Servicios", exact: true }).click();
   await expect(page.getByText(/^Cobrado el/)).toBeVisible();
-  await expect(page.getByText("1 de 1 servicios del mes")).toBeVisible();
+  await expect(page.getByText("1 de 1 cobros del mes")).toBeVisible();
   await expect(page.getByText("El gasto dice $48.50")).toBeVisible();
   // "Cobrado este mes" follows the EXPENSE, "A pagar" the register.
   await expect(page.getByText("$48.50").first()).toBeVisible();
@@ -3631,7 +3650,7 @@ test("a recurring rule can be pointed at the service it pays", async ({
   // ...and that is what Servicios was waiting for.
   await page.getByRole("link", { name: "Servicios", exact: true }).click();
   await expect(page.getByText("Todavía no se cobró")).toHaveCount(0);
-  await expect(page.getByText("1 de 1 servicios del mes")).toBeVisible();
+  await expect(page.getByText("1 de 1 cobros del mes")).toBeVisible();
 
   // The SECOND way a charge becomes a Servicios expense, and the one that was
   // missed: "Crear gasto" files it directly instead of through a rule. It
@@ -3672,7 +3691,7 @@ test("a recurring rule can be pointed at the service it pays", async ({
   await create.getByRole("button", { name: "Crear" }).click();
 
   await page.getByRole("link", { name: "Servicios", exact: true }).click();
-  await expect(page.getByText("2 de 2 servicios del mes")).toBeVisible({
+  await expect(page.getByText("2 de 2 cobros del mes")).toBeVisible({
     timeout: 20_000,
   });
 });
@@ -3826,7 +3845,7 @@ test("a service can be pointed at the expense that paid it", async ({
 
   // One press links them: the service reads as charged.
   await expect(page.getByText("Todavía no se cobró")).toHaveCount(0);
-  await expect(page.getByText("1 de 1 servicios del mes")).toBeVisible({
+  await expect(page.getByText("1 de 1 cobros del mes")).toBeVisible({
     timeout: 20_000,
   });
 });

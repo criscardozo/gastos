@@ -5,7 +5,9 @@
 // The one non-obvious field is the anchor month: a monthly service falls due
 // every month, so there is nothing to anchor and the field is hidden (and the
 // rules reject it outright). Anything less frequent needs to know WHICH month,
-// so it appears the moment the interval changes.
+// so it appears the moment the interval changes. A fortnightly one has neither:
+// fourteen days drift across the month, so it takes one real date it falls due
+// and counts from there.
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -24,6 +26,7 @@ import {
 } from "@/lib/services";
 import { formatLongDateInYear } from "@/lib/dates";
 import { DIALOG_SHELL } from "@/components/ui/dialog-shell";
+import { DateInput } from "@/components/ui/date-input";
 import { useModalFocus } from "@/components/ui/use-modal-focus";
 
 
@@ -57,6 +60,7 @@ export function ServiceDialog({
   const [anchorMonth, setAnchorMonth] = useState(
     String(service?.anchorMonth ?? Number(today.slice(5, 7))),
   );
+  const [anchorDate, setAnchorDate] = useState(service?.anchorDate ?? today);
   const [paidWith, setPaidWith] = useState<PaidWith>(service?.paidWith ?? "debit");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -70,8 +74,16 @@ export function ServiceDialog({
 
   const audCents = parseAmountToCents(aud, locale);
   const usdCents = parseAmountToCents(usd, locale);
-  const day = Number(dueDay);
-  const dayValid = Number.isInteger(day) && day >= 1 && day <= 31;
+  const fortnightly = interval === "fortnightly";
+  // A fortnightly bill stores its anchor's day as `dueDay` too, so every
+  // reader that wants "the day" has one — an older client, which knows no
+  // fortnightly, then shows it as monthly on that day rather than losing it.
+  const day = fortnightly ? Number(anchorDate.slice(8, 10)) : Number(dueDay);
+  const dayValid =
+    Number.isInteger(day) &&
+    day >= 1 &&
+    day <= 31 &&
+    (!fortnightly || /^\d{4}-\d{2}-\d{2}$/.test(anchorDate));
   // At least one price: a row with neither says nothing, and the rules agree.
   // A figure typed that does not parse blocks saving rather than being
   // dropped: "either may be left blank" means blank, and the old test let
@@ -91,7 +103,8 @@ export function ServiceDialog({
         {
           interval,
           dueDay: day,
-          anchorMonth: interval === "monthly" ? null : Number(anchorMonth),
+          anchorMonth: interval === "monthly" || fortnightly ? null : Number(anchorMonth),
+          anchorDate: fortnightly ? anchorDate : null,
         },
         today,
       )
@@ -111,7 +124,8 @@ export function ServiceDialog({
       amountUsdCents: usdCents,
       interval,
       dueDay: day,
-      anchorMonth: interval === "monthly" ? null : Number(anchorMonth),
+      anchorMonth: interval === "monthly" || fortnightly ? null : Number(anchorMonth),
+      anchorDate: fortnightly ? anchorDate : null,
       paidWith,
     });
   };
@@ -199,6 +213,17 @@ export function ServiceDialog({
           </select>
         </label>
 
+        {fortnightly ? (
+          <label className="flex flex-col gap-1.5">
+            <span className="section-label">{t("anchorDate")}</span>
+            <DateInput
+              aria-label={t("anchorDate")}
+              value={anchorDate}
+              onChange={setAnchorDate}
+              className={field}
+            />
+          </label>
+        ) : (
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
             <span className="section-label">{t("dueDay")}</span>
@@ -228,6 +253,7 @@ export function ServiceDialog({
             </label>
           )}
         </div>
+        )}
 
         <div className="flex flex-col gap-1.5">
           <span className="section-label">{t("paidWith")}</span>

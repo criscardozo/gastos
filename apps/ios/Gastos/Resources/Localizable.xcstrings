@@ -3044,13 +3044,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$ld of %2$ld services this month"
+            "value": "%1$ld of %2$ld charges this month"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$ld de %2$ld servicios del mes"
+            "value": "%1$ld de %2$ld cobros del mes"
           }
         }
       }
@@ -3627,6 +3627,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "El USD no incluye %d pagos sin verificar."
+          }
+        }
+      }
+    },
+    "services.intervals.fortnightly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fortnightly"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada 2 semanas"
+          }
+        }
+      }
+    },
+    "services.chargedOfDue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$ld of %2$ld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$ld de %2$ld"
           }
         }
       }

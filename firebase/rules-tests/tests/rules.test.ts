@@ -2071,6 +2071,30 @@ describe("households/{id}/services", () => {
     );
   });
 
+  it("fortnightly needs a real anchor date, whose day is its dueDay", async () => {
+    const fortnightly = { interval: "fortnightly", anchorDate: "2026-12-04", dueDay: 4 };
+    await assertSucceeds(setDoc(ref(ALICE, "f-ok"), serviceDoc(ALICE, fortnightly)));
+    // Nothing to count fourteen days from.
+    await assertFails(
+      setDoc(ref(ALICE, "f-bare"), serviceDoc(ALICE, { interval: "fortnightly", dueDay: 4 })),
+    );
+    await assertFails(
+      setDoc(ref(ALICE, "f-bad"), serviceDoc(ALICE, { ...fortnightly, anchorDate: "2026-13-04" })),
+    );
+    // An older client reads it as monthly on dueDay; the two must agree.
+    await assertFails(
+      setDoc(ref(ALICE, "f-day"), serviceDoc(ALICE, { ...fortnightly, dueDay: 7 })),
+    );
+    // A fortnight falls in every month: no anchorMonth.
+    await assertFails(
+      setDoc(ref(ALICE, "f-month"), serviceDoc(ALICE, { ...fortnightly, anchorMonth: 12 })),
+    );
+    // And only a fortnight carries an anchor date.
+    await assertFails(
+      setDoc(ref(ALICE, "m-date"), serviceDoc(ALICE, { anchorDate: "2026-12-07" })),
+    );
+  });
+
   it("rejects an unknown interval, a bad dueDay or an unknown payment method", async () => {
     await assertFails(
       setDoc(ref(ALICE, "i"), serviceDoc(ALICE, { interval: "weekly" })),

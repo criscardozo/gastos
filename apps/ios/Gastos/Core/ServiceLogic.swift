@@ -9,7 +9,9 @@ import Foundation
 //
 // A stored due date would be wrong the moment the month turned, so a service
 // stores a RULE (`dueDay` + `interval`, plus `anchorMonth` for anything less
-// frequent than monthly) and the date is derived from today.
+// frequent than monthly, or `anchorDate` for a fortnightly one) and the date
+// is derived from today. The cases both platforms run are
+// shared/service-due-vectors.json.
 //
 // The money is not here. A charged service is an ordinary expense in the
 // `services` category whose note is the service's name; the link between the
@@ -17,12 +19,13 @@ import Foundation
 
 /// How often a bill falls due. Raw values match the Firestore contract.
 enum ServiceInterval: String, Codable, CaseIterable, Sendable {
-    case monthly, bimonthly, quarterly, biannual, yearly
+    case fortnightly, monthly, bimonthly, quarterly, biannual, yearly
 
-    /// Months between two consecutive due dates.
+    /// Months between two consecutive due dates. A fortnightly bill falls in
+    /// every month, so for the month walk it behaves as monthly.
     var months: Int {
         switch self {
-        case .monthly: return 1
+        case .fortnightly, .monthly: return 1
         case .bimonthly: return 2
         case .quarterly: return 3
         case .biannual: return 6
@@ -43,11 +46,18 @@ protocol DueRule {
     var dueDay: Int { get }
     /// 1...12 — which month the cycle lands on. Nil when monthly.
     var anchorMonth: Int? { get }
+    /// `YYYY-MM-DD`, fortnightly only: any one date the bill falls due. A
+    /// fortnight cannot be told from a day of the month — it drifts two or
+    /// three days a month — so it needs a real date to count from.
+    var anchorDate: String? { get }
 }
 
 enum ServiceLogic {
     /// The category an expense must be in to count as paying a service.
     static let categoryId = "services"
+
+    /// Days between two consecutive due dates of a fortnightly bill.
+    static let fortnightDays = 14
 
     /// `YYYY-MM-DD` for a (year, month, day), with the day clamped to the
     /// month's length. A bill due "on the 31st" is due on the 28th of
@@ -72,6 +82,15 @@ enum ServiceLogic {
     /// shot, because the clamping makes the answer depend on each candidate
     /// month's length.
     static func nextDueDate(_ rule: DueRule, today: CalendarDate) -> CalendarDate {
+        if rule.interval == .fortnightly {
+            // The anchor is one due date of the cycle, not where it starts, so
+            // the cycle runs backwards from it too: an anchor typed as "the
+            // next one, in three weeks" still has a due date this week.
+            let anchor = rule.anchorDate.flatMap(CalendarDate.init) ?? today
+            let offset = PeriodLogic.daysBetween(anchor, today)
+            let ahead = ((-offset % fortnightDays) + fortnightDays) % fortnightDays
+            return PeriodLogic.addDays(today, ahead)
+        }
         let step = rule.interval.months
         var year = Int(today.raw.prefix(4))!
         var month = Int(today.raw.dropFirst(5).prefix(2))!
@@ -89,6 +108,24 @@ enum ServiceLogic {
         }
         // Unreachable: a due month always occurs within one full cycle.
         return clampedDate(year: year, month: month, day: rule.dueDay)
+    }
+
+    /// How many times the rule falls due in a calendar month: 0 or 1 for the
+    /// month intervals, 2 or 3 for a fortnightly bill. The year matters only
+    /// for the fortnightly one, whose dates do not repeat year to year.
+    static func dueCountInMonth(_ rule: DueRule, year: Int, month: Int) -> Int {
+        guard rule.interval == .fortnightly else {
+            return isDueInMonth(rule, month: month) ? 1 : 0
+        }
+        let first = CalendarDate(String(format: "%04d-%02d-01", year, month))!
+        let last = clampedDate(year: year, month: month, day: 31)
+        var count = 0
+        var due = nextDueDate(rule, today: first)
+        while due <= last {
+            count += 1
+            due = PeriodLogic.addDays(due, fortnightDays)
+        }
+        return count
     }
 
     /// Whole days from `today` to the next due date. 0 means "due today".
@@ -112,8 +149,13 @@ enum ServiceLogic {
 struct ServiceStatus: Equatable {
     /// Falls due in the month being looked at.
     var dueThisMonth: Bool
-    /// The expense that paid it this month, when there is one.
+    /// How many times it falls due that month: 1 for most, 2 or 3 fortnightly.
+    var dueCount: Int = 1
+    /// The expense that paid it this month, when there is one — the earliest.
     var charge: Expense?
+    /// Every expense that paid it this month, earliest first. One for a
+    /// monthly bill; a fortnightly one is paid two or three times.
+    var charges: [Expense] = []
     /// The expense disagrees with the amount on file. Nil when there is nothing
     /// to compare — no charge yet, or a service quoted only in USD, which an
     /// AUD expense cannot contradict.
@@ -132,7 +174,7 @@ struct ServiceMonthTotals: Equatable {
     /// What has actually been charged so far, from the expenses.
     var chargedAudCents = 0
     var chargedUsdCents = 0
-    /// How many of the month's services have been charged, out of how many.
+    /// How many of the month's due dates have been charged, out of how many.
     var chargedCount = 0
     var dueCount = 0
 }
@@ -146,37 +188,41 @@ extension ServiceLogic {
     static func statuses(
         services: [ServiceDoc],
         expenses: [Expense],
+        year: Int,
         month: Int
     ) -> [String: ServiceStatus] {
-        var charges: [String: Expense] = [:]
+        var charges: [String: [Expense]] = [:]
         for expense in expenses {
             guard expense.categoryId == categoryId else { continue }
             let key = nameKey(expense.note)
             guard !key.isEmpty else { continue }
-            // First one wins, by date then id, so two charges for the same
-            // service in one month give a stable answer rather than whichever
-            // arrived last.
-            if let previous = charges[key] {
-                // `id` is a @DocumentID and so optional; an empty string sorts
-                // first, which is fine — it only ever breaks a same-date tie.
-                let earlier = expense.date < previous.date
-                    || (expense.date == previous.date && (expense.id ?? "") < (previous.id ?? ""))
-                if !earlier { continue }
+            charges[key, default: []].append(expense)
+        }
+        // Earliest first, by date then id, so two charges for the same service
+        // in one month give a stable answer rather than whichever arrived
+        // last. `id` is a @DocumentID and so optional; an empty string sorts
+        // first, which is fine — it only ever breaks a same-date tie.
+        for key in charges.keys {
+            charges[key]?.sort {
+                $0.date == $1.date ? ($0.id ?? "") < ($1.id ?? "") : $0.date < $1.date
             }
-            charges[key] = expense
         }
 
         var out: [String: ServiceStatus] = [:]
         for service in services {
-            let charge = charges[nameKey(service.name)]
+            let paid = charges[nameKey(service.name)] ?? []
+            let charge = paid.first
             let expected = service.amountAudCents
             let difference: Int? = {
                 guard let charge, let expected else { return nil }
                 return charge.amountCents - expected
             }()
+            let dueCount = dueCountInMonth(service, year: year, month: month)
             out[service.id] = ServiceStatus(
-                dueThisMonth: isDueInMonth(service, month: month),
+                dueThisMonth: dueCount > 0,
+                dueCount: dueCount,
                 charge: charge,
+                charges: paid,
                 differenceCents: difference
             )
         }
@@ -196,13 +242,18 @@ extension ServiceLogic {
         var totals = ServiceMonthTotals()
         for service in services {
             guard let status = statuses[service.id], status.dueThisMonth else { continue }
-            totals.dueCount += 1
-            totals.dueAudCents += service.amountAudCents ?? 0
-            totals.dueUsdCents += service.amountUsdCents ?? 0
+            // Each due date counts once: a fortnightly bill owes its amount
+            // two or three times a month, and the figure has to say so.
+            let times = status.dueCount
+            totals.dueCount += times
+            totals.dueAudCents += (service.amountAudCents ?? 0) * times
+            totals.dueUsdCents += (service.amountUsdCents ?? 0) * times
             if service.amountAudCents == nil {
-                totals.dueUsdOnlyCents += service.amountUsdCents ?? 0
+                totals.dueUsdOnlyCents += (service.amountUsdCents ?? 0) * times
             }
-            if let charge = status.charge {
+            // At most one charge per due date, so a duplicate does not
+            // inflate what has landed.
+            for charge in status.charges.prefix(times) {
                 totals.chargedCount += 1
                 totals.chargedAudCents += charge.amountCents
                 totals.chargedUsdCents += charge.usdCents ?? 0

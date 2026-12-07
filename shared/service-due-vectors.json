@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "comment": "When a service (Servicios) falls due, and what a month owes for it. Both implementations (TS: apps/web/src/lib/services.ts; Swift: apps/ios/Gastos/Core/ServiceLogic.swift) MUST pass every case. Month-based intervals (monthly, bimonthly, quarterly, biannual, yearly) fall on `dueDay`, clamped to the month's length, in the months `anchorMonth` picks (every month when monthly). `fortnightly` ignores both and falls every 14 days from `anchorDate`, in BOTH directions: the anchor is any one due date of the cycle, not where it starts. `today` and dates are household-timezone YYYY-MM-DD strings.",
+  "nextDueDate": {
+    "comment": "rule x today -> the first due date ON or after today",
+    "cases": [
+      { "name": "monthly, later this month", "rule": { "interval": "monthly", "dueDay": 15 }, "today": "2026-12-07", "expected": "2026-12-15" },
+      { "name": "monthly, already passed this month", "rule": { "interval": "monthly", "dueDay": 5 }, "today": "2026-12-07", "expected": "2027-01-05" },
+      { "name": "monthly, due today is today", "rule": { "interval": "monthly", "dueDay": 7 }, "today": "2026-12-07", "expected": "2026-12-07" },
+      { "name": "the 31st clamps to the end of February", "rule": { "interval": "monthly", "dueDay": 31 }, "today": "2027-02-10", "expected": "2027-02-28" },
+      { "name": "quarterly lands on its anchor month across the year", "rule": { "interval": "quarterly", "dueDay": 10, "anchorMonth": 1 }, "today": "2026-12-07", "expected": "2027-01-10" },
+      { "name": "yearly on the 29th of February waits for a leap year's", "rule": { "interval": "yearly", "dueDay": 29, "anchorMonth": 2 }, "today": "2027-03-01", "expected": "2028-02-29" },
+      { "name": "fortnightly, the next one after the anchor", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "today": "2026-12-07", "expected": "2026-12-18" },
+      { "name": "fortnightly, due today is today", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "today": "2026-12-18", "expected": "2026-12-18" },
+      { "name": "fortnightly, the anchor itself is today", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-07" }, "today": "2026-12-07", "expected": "2026-12-07" },
+      { "name": "fortnightly, an anchor in the future still has a cycle before it", "rule": { "interval": "fortnightly", "anchorDate": "2027-01-15" }, "today": "2026-12-07", "expected": "2026-12-18" },
+      { "name": "fortnightly across the new year", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-25" }, "today": "2027-01-02", "expected": "2027-01-08" },
+      { "name": "fortnightly across a 28-day February", "rule": { "interval": "fortnightly", "anchorDate": "2026-02-20" }, "today": "2026-03-01", "expected": "2026-03-06" }
+    ]
+  },
+  "dueCountInMonth": {
+    "comment": "rule x (year, month) -> how many times it falls due in that calendar month. Month intervals give 0 or 1; fortnightly gives 2 or 3.",
+    "cases": [
+      { "name": "monthly is always once, even on a clamped 31st", "rule": { "interval": "monthly", "dueDay": 31 }, "year": 2027, "month": 2, "expected": 1 },
+      { "name": "quarterly outside its months", "rule": { "interval": "quarterly", "dueDay": 10, "anchorMonth": 1 }, "year": 2026, "month": 12, "expected": 0 },
+      { "name": "quarterly in its anchor month", "rule": { "interval": "quarterly", "dueDay": 10, "anchorMonth": 1 }, "year": 2027, "month": 1, "expected": 1 },
+      { "name": "fortnightly, twice in the anchor's month", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "year": 2026, "month": 12, "expected": 2 },
+      { "name": "fortnightly, three times when the 1st is a due date", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "year": 2027, "month": 1, "expected": 3 },
+      { "name": "fortnightly, twice in a 28-day February", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "year": 2027, "month": 2, "expected": 2 },
+      { "name": "fortnightly, a month before the anchor counts too", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "year": 2026, "month": 11, "expected": 2 }
+    ]
+  },
+  "monthTotals": {
+    "comment": "services x the month's expenses (already bounded to it) x (year, month) -> the two figures at the top of Servicios. Each due date counts once on the due side, at the amount on file; on the charged side a service counts at most as many of its charges (matched by note = name, in category services, earliest first by date then id) as it falls due that month, so a duplicate does not inflate what has landed.",
+    "cases": [
+      {
+        "name": "a fortnightly bill owes twice, one charge landed",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          { "id": "gym", "name": "Gimnasio", "amountAudCents": 2000, "interval": "fortnightly", "anchorDate": "2026-12-04" },
+          { "id": "phone", "name": "Teléfono", "amountAudCents": 5000, "interval": "monthly", "dueDay": 20 }
+        ],
+        "expenses": [
+          { "id": "e1", "amountCents": 2100, "categoryId": "services", "note": "gimnasio", "date": "2026-12-04" },
+          { "id": "e2", "amountCents": 900, "categoryId": "groceries", "note": "Gimnasio", "date": "2026-12-05" }
+        ],
+        "expected": { "dueAudCents": 9000, "dueUsdCents": 0, "dueUsdOnlyCents": 0, "chargedAudCents": 2100, "chargedUsdCents": 0, "chargedCount": 1, "dueCount": 3 }
+      },
+      {
+        "name": "three charges for a bill due twice count the first two",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          { "id": "gym", "name": "Gimnasio", "amountAudCents": 2000, "interval": "fortnightly", "anchorDate": "2026-12-04" }
+        ],
+        "expenses": [
+          { "id": "e3", "amountCents": 2000, "categoryId": "services", "note": "Gimnasio", "date": "2026-12-30" },
+          { "id": "e1", "amountCents": 2000, "categoryId": "services", "note": "Gimnasio", "date": "2026-12-04" },
+          { "id": "e2", "amountCents": 2050, "categoryId": "services", "note": "Gimnasio", "date": "2026-12-18", "usdCents": 1300 }
+        ],
+        "expected": { "dueAudCents": 4000, "dueUsdCents": 0, "dueUsdOnlyCents": 0, "chargedAudCents": 4050, "chargedUsdCents": 1300, "chargedCount": 2, "dueCount": 2 }
+      },
+      {
+        "name": "a monthly bill charged twice still counts once, as before",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          { "id": "nf", "name": "Netflix", "amountUsdCents": 1500, "interval": "monthly", "dueDay": 3 }
+        ],
+        "expenses": [
+          { "id": "b", "amountCents": 2400, "categoryId": "services", "note": "Netflix", "date": "2026-12-03", "usdCents": 1500 },
+          { "id": "a", "amountCents": 2400, "categoryId": "services", "note": "Netflix", "date": "2026-12-03", "usdCents": 1500 }
+        ],
+        "expected": { "dueAudCents": 0, "dueUsdCents": 1500, "dueUsdOnlyCents": 1500, "chargedAudCents": 2400, "chargedUsdCents": 1500, "chargedCount": 1, "dueCount": 1 }
+      }
+    ]
+  }
+}

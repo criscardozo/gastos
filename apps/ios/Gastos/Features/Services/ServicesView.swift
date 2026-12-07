@@ -277,13 +277,21 @@ private struct ServiceRow: View {
                     .appFont(11.5, .semibold)
                     .foregroundStyle(Theme.inkTertiary)
             } else if let charge = status.charge {
+                // A fortnightly bill is paid two or three times a month: the
+                // line dates the latest that counts and says how many have
+                // landed, where a monthly one has its single charge.
+                let landed = status.charges.prefix(status.dueCount)
+                let latest = landed.last ?? charge
+                let chargedOn = l10n.t("services.chargedOn", l10n.dayMonth(CalendarDate(latest.date) ?? today, timeZone: timeZone))
                 // One element, so that in a column the tick stays with its
                 // sentence instead of taking a line of its own.
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark.circle.fill")
                         .appFont(14)
                         .foregroundStyle(Theme.green)
-                    Text(l10n.t("services.chargedOn", l10n.dayMonth(CalendarDate(charge.date) ?? today, timeZone: timeZone)))
+                    Text(status.dueCount > 1
+                         ? "\(chargedOn) · \(l10n.t("services.chargedOfDue", landed.count, status.dueCount))"
+                         : chargedOn)
                         .appFont(11.5, .semibold)
                         .foregroundStyle(Theme.greenText)
                 }
@@ -381,10 +389,11 @@ final class ServicesStore {
 
     private var serviceListener: ListenerRegistration?
     private var expenseListener: ListenerRegistration?
+    private var year = 2026
     private var month = 1
 
     var statuses: [String: ServiceStatus] {
-        ServiceLogic.statuses(services: services, expenses: monthExpenses, month: month)
+        ServiceLogic.statuses(services: services, expenses: monthExpenses, year: year, month: month)
     }
 
     var totals: ServiceMonthTotals {
@@ -397,6 +406,7 @@ final class ServicesStore {
 
     func start(householdId: String?, today: CalendarDate, db: FirestoreService) {
         guard let householdId, serviceListener == nil else { return }
+        year = Int(today.raw.prefix(4)) ?? year
         month = Int(today.raw.dropFirst(5).prefix(2)) ?? 1
         let previous = ServicePayments.previousMonth(today: today)
         Task { [weak self] in

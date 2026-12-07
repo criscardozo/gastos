@@ -91,7 +91,7 @@ final class ServiceLogicTests: XCTestCase {
 
     func testLinksAnExpenseToTheServiceWhoseNameItCarries() {
         let statuses = ServiceLogic.statuses(
-            services: [service()], expenses: [expense(note: "netflix")], month: 9
+            services: [service()], expenses: [expense(note: "netflix")], year: 2026, month: 9
         )
         XCTAssertEqual(statuses["s1"]?.charge?.id, "e1")
         XCTAssertEqual(statuses["s1"]?.differenceCents, 0)
@@ -102,8 +102,7 @@ final class ServiceLogicTests: XCTestCase {
         // bill as paid. The category is what makes the note mean something.
         let statuses = ServiceLogic.statuses(
             services: [service()],
-            expenses: [expense(categoryId: "entertainment")],
-            month: 9
+            expenses: [expense(categoryId: "entertainment")], year: 2026, month: 9
         )
         XCTAssertNil(statuses["s1"]?.charge)
     }
@@ -112,7 +111,7 @@ final class ServiceLogicTests: XCTestCase {
         // 25,99 charged against 22,99 on file: the expense is the truth, and
         // the screen offers to move the service onto it.
         let statuses = ServiceLogic.statuses(
-            services: [service()], expenses: [expense(amountCents: 2_599)], month: 9
+            services: [service()], expenses: [expense(amountCents: 2_599)], year: 2026, month: 9
         )
         XCTAssertEqual(statuses["s1"]?.differenceCents, 300)
     }
@@ -121,7 +120,7 @@ final class ServiceLogicTests: XCTestCase {
         // An AUD expense cannot contradict a USD-only figure, so the honest
         // answer is nil rather than a difference measured against zero.
         let statuses = ServiceLogic.statuses(
-            services: [service(aud: nil)], expenses: [expense()], month: 9
+            services: [service(aud: nil)], expenses: [expense()], year: 2026, month: 9
         )
         XCTAssertNotNil(statuses["s1"]?.charge)
         XCTAssertNil(statuses["s1"]?.differenceCents)
@@ -135,18 +134,18 @@ final class ServiceLogicTests: XCTestCase {
             expense(id: "a", amountCents: 2_299, date: "2026-09-07"),
         ]
         XCTAssertEqual(
-            ServiceLogic.statuses(services: [service()], expenses: charges, month: 9)["s1"]?.charge?.id,
+            ServiceLogic.statuses(services: [service()], expenses: charges, year: 2026, month: 9)["s1"]?.charge?.id,
             "a"
         )
         XCTAssertEqual(
-            ServiceLogic.statuses(services: [service()], expenses: charges.reversed(), month: 9)["s1"]?.charge?.id,
+            ServiceLogic.statuses(services: [service()], expenses: charges.reversed(), year: 2026, month: 9)["s1"]?.charge?.id,
             "a"
         )
     }
 
     func testIgnoresAnExpenseWithAnEmptyNote() {
         let statuses = ServiceLogic.statuses(
-            services: [service()], expenses: [expense(note: "  ")], month: 9
+            services: [service()], expenses: [expense(note: "  ")], year: 2026, month: 9
         )
         XCTAssertNil(statuses["s1"]?.charge)
     }
@@ -158,7 +157,7 @@ final class ServiceLogicTests: XCTestCase {
         // average would put a twelfth of every bill into every month, which is
         // why it could never be reconciled against a real one.
         let services = [service(), insurance]
-        let statuses = ServiceLogic.statuses(services: services, expenses: [], month: 10)
+        let statuses = ServiceLogic.statuses(services: services, expenses: [], year: 2026, month: 10)
         let totals = ServiceLogic.monthTotals(services: services, statuses: statuses)
         XCTAssertEqual(totals.dueCount, 1)
         XCTAssertEqual(totals.dueAudCents, 2_299)
@@ -171,14 +170,14 @@ final class ServiceLogicTests: XCTestCase {
         // cannot include it — and the screen must not caption it "of which".
         let usdOnly = service(id: "s-usd", name: "Claude", aud: nil, usd: 2_000, dueDay: 5)
         let services = [service(), insurance, usdOnly]
-        let statuses = ServiceLogic.statuses(services: services, expenses: [], month: 10)
+        let statuses = ServiceLogic.statuses(services: services, expenses: [], year: 2026, month: 10)
         let totals = ServiceLogic.monthTotals(services: services, statuses: statuses)
         XCTAssertEqual(totals.dueAudCents, 2_299)
         XCTAssertEqual(totals.dueUsdCents, 3_499)
         XCTAssertEqual(totals.dueUsdOnlyCents, 2_000)
         let both = ServiceLogic.monthTotals(
             services: [service(), insurance],
-            statuses: ServiceLogic.statuses(services: [service(), insurance], expenses: [], month: 10)
+            statuses: ServiceLogic.statuses(services: [service(), insurance], expenses: [], year: 2026, month: 10)
         )
         XCTAssertEqual(both.dueUsdOnlyCents, 0)
     }
@@ -188,7 +187,7 @@ final class ServiceLogicTests: XCTestCase {
         // charged says what the bank did, and they disagree on purpose.
         let services = [service(), insurance]
         let charges = [expense(amountCents: 2_599, usdCents: 1_700)]
-        let statuses = ServiceLogic.statuses(services: services, expenses: charges, month: 9)
+        let statuses = ServiceLogic.statuses(services: services, expenses: charges, year: 2026, month: 9)
         let totals = ServiceLogic.monthTotals(services: services, statuses: statuses)
         XCTAssertEqual(totals.dueAudCents, 62_299)
         XCTAssertEqual(totals.chargedAudCents, 2_599)
@@ -202,7 +201,7 @@ final class ServiceLogicTests: XCTestCase {
         // reason for the month's total to grow.
         let services = [service(), insurance]
         let charges = [expense(amountCents: 60_000, note: "Seguro")]
-        let statuses = ServiceLogic.statuses(services: services, expenses: charges, month: 10)
+        let statuses = ServiceLogic.statuses(services: services, expenses: charges, year: 2026, month: 10)
         let totals = ServiceLogic.monthTotals(services: services, statuses: statuses)
         XCTAssertEqual(totals.chargedAudCents, 0)
         XCTAssertEqual(totals.dueAudCents, 2_299)
@@ -262,5 +261,89 @@ extension ServiceLogicTests {
             expenses: [exp("e1", "Internet Casa", "2026-09-13")]
         )
         XCTAssertTrue(out.isEmpty)
+    }
+
+    // MARK: Shared vectors
+
+    /// shared/service-due-vectors.json — the same cases the web runs in
+    /// apps/web/src/lib/service-due-vectors.test.ts.
+    func testServiceDueVectors() throws {
+        struct Rule: Decodable {
+            var interval: ServiceInterval
+            var dueDay: Int?
+            var anchorMonth: Int?
+            var anchorDate: String?
+            // A fortnightly vector has no dueDay; the maths never reads it there.
+            var dueDayValue: Int { dueDay ?? 1 }
+        }
+        struct NextCase: Decodable { let name: String; let rule: Rule; let today: String; let expected: String }
+        struct CountCase: Decodable { let name: String; let rule: Rule; let year: Int; let month: Int; let expected: Int }
+        struct Svc: Decodable {
+            let id: String; let name: String
+            let amountAudCents: Int?; let amountUsdCents: Int?
+            let interval: ServiceInterval; let dueDay: Int?; let anchorMonth: Int?; let anchorDate: String?
+        }
+        struct Exp: Decodable {
+            let id: String; let amountCents: Int; let categoryId: String
+            let note: String; let date: String; let usdCents: Int?
+        }
+        struct Totals: Decodable, Equatable {
+            let dueAudCents, dueUsdCents, dueUsdOnlyCents, chargedAudCents, chargedUsdCents, chargedCount, dueCount: Int
+        }
+        struct TotalsCase: Decodable {
+            let name: String; let year: Int; let month: Int
+            let services: [Svc]; let expenses: [Exp]; let expected: Totals
+        }
+        struct Group<T: Decodable>: Decodable { let cases: [T] }
+        struct Vectors: Decodable {
+            let nextDueDate: Group<NextCase>
+            let dueCountInMonth: Group<CountCase>
+            let monthTotals: Group<TotalsCase>
+        }
+
+        let url = try XCTUnwrap(
+            Bundle(for: ServiceLogicTests.self)
+                .url(forResource: "service-due-vectors", withExtension: "json")
+        )
+        let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+
+        func doc(_ r: Rule) -> ServiceDoc {
+            ServiceDoc(name: "x", interval: r.interval, dueDay: r.dueDayValue,
+                       anchorMonth: r.anchorMonth, anchorDate: r.anchorDate,
+                       paidWith: .debit, createdBy: "u1")
+        }
+
+        XCTAssertGreaterThan(vectors.nextDueDate.cases.count, 5)
+        for c in vectors.nextDueDate.cases {
+            XCTAssertEqual(ServiceLogic.nextDueDate(doc(c.rule), today: date(c.today)).raw, c.expected, c.name)
+        }
+
+        XCTAssertGreaterThan(vectors.dueCountInMonth.cases.count, 3)
+        for c in vectors.dueCountInMonth.cases {
+            XCTAssertEqual(ServiceLogic.dueCountInMonth(doc(c.rule), year: c.year, month: c.month), c.expected, c.name)
+        }
+
+        XCTAssertGreaterThan(vectors.monthTotals.cases.count, 1)
+        for c in vectors.monthTotals.cases {
+            let services = c.services.map {
+                ServiceDoc(docId: $0.id, name: $0.name, amountAudCents: $0.amountAudCents,
+                           amountUsdCents: $0.amountUsdCents, interval: $0.interval,
+                           dueDay: $0.dueDay ?? 1, anchorMonth: $0.anchorMonth,
+                           anchorDate: $0.anchorDate, paidWith: .debit, createdBy: "u1")
+            }
+            let expenses = c.expenses.map {
+                Expense(id: $0.id, amountCents: $0.amountCents, categoryId: $0.categoryId,
+                        note: $0.note, date: $0.date, createdBy: "u1",
+                        usdCents: $0.usdCents, verified: $0.usdCents != nil)
+            }
+            let statuses = ServiceLogic.statuses(services: services, expenses: expenses, year: c.year, month: c.month)
+            let t = ServiceLogic.monthTotals(services: services, statuses: statuses)
+            XCTAssertEqual(
+                Totals(dueAudCents: t.dueAudCents, dueUsdCents: t.dueUsdCents, dueUsdOnlyCents: t.dueUsdOnlyCents,
+                       chargedAudCents: t.chargedAudCents, chargedUsdCents: t.chargedUsdCents,
+                       chargedCount: t.chargedCount, dueCount: t.dueCount),
+                c.expected, c.name
+            )
+        }
     }
 }

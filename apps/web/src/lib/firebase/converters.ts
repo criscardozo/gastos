@@ -177,6 +177,8 @@ export interface ServiceDoc {
   dueDay: number;
   /** Which month the cycle lands on; null when monthly (nothing to anchor). */
   anchorMonth: number | null;
+  /** `YYYY-MM-DD`, fortnightly only: one date it falls due. Null otherwise. */
+  anchorDate: string | null;
   paidWith: PaidWith;
   createdBy: string;
   pendingWrite: boolean;
@@ -458,6 +460,10 @@ export const serviceConverter = readOnly<ServiceDoc>((snap) => {
   if (!isString(data.name)) {
     return rejectDoc(`services/${snap.id}`, "name is missing");
   }
+  const anchorDate = isCalendarDate(data.anchorDate) ? data.anchorDate : null;
+  const interval = isOneOf<ServiceInterval>(data.interval, SERVICE_INTERVALS)
+    ? data.interval
+    : "monthly";
   return {
     id: snap.id,
     name: data.name,
@@ -469,9 +475,11 @@ export const serviceConverter = readOnly<ServiceDoc>((snap) => {
     amountUsdCents: isPositiveInt(data.amountUsdCents)
       ? data.amountUsdCents
       : null,
-    interval: isOneOf<ServiceInterval>(data.interval, SERVICE_INTERVALS)
-      ? data.interval
-      : "monthly",
+    // A fortnight with nothing to count from cannot be placed; it falls back
+    // to monthly on its `dueDay` — the same reading a client that predates
+    // fortnightly gives it — rather than inventing an anchor.
+    interval:
+      interval === "fortnightly" && anchorDate === null ? "monthly" : interval,
     // Clamped rather than refused: the day only decides when the bill falls
     // due, and a service whose name and amount are right is worth keeping even
     // if somebody typed 45.
@@ -483,6 +491,7 @@ export const serviceConverter = readOnly<ServiceDoc>((snap) => {
       isInt(data.anchorMonth) && data.anchorMonth >= 1 && data.anchorMonth <= 12
         ? data.anchorMonth
         : null,
+    anchorDate: interval === "fortnightly" ? anchorDate : null,
     paidWith: isOneOf<PaidWith>(data.paidWith, ["debit", "credit"] as const)
       ? data.paidWith
       : "debit",

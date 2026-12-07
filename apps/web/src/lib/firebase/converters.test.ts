@@ -316,6 +316,28 @@ describe("serviceConverter", () => {
     expectRejected(decode(serviceConverter, "s1", { ...valid, name: "" }), "services/s1");
   });
 
+  it("decodes a fortnightly service with its anchor date", () => {
+    const doc = decode(serviceConverter, "s1", {
+      ...valid,
+      interval: "fortnightly",
+      anchorDate: "2026-12-04",
+      dueDay: 4,
+    });
+    expect(doc).toMatchObject({ interval: "fortnightly", anchorDate: "2026-12-04" });
+  });
+
+  it("reads a fortnight with no anchor as monthly on its day, not invented", () => {
+    // A fortnight cannot be placed without a date to count from. Monthly on
+    // `dueDay` is what a client that predates fortnightly shows, too.
+    const doc = decode(serviceConverter, "s1", { ...valid, interval: "fortnightly" });
+    expect(doc).toMatchObject({ interval: "monthly", dueDay: 7, anchorDate: null });
+  });
+
+  it("drops an anchor date a non-fortnightly service carries", () => {
+    const doc = decode(serviceConverter, "s1", { ...valid, anchorDate: "2026-12-04" });
+    expect(doc).toMatchObject({ interval: "monthly", anchorDate: null });
+  });
+
   it("keeps a yearly service yearly", () => {
     // Regression: the first attempt at this validation spelled the interval
     // list by hand as "annual", and every yearly bill decoded as monthly —
