@@ -48,7 +48,7 @@ Para saltearlo una vez: `git push --no-verify`.
    (Authentication → Sign-in method).
 3. **Deploy rules & indexes** (from the repo root):
    ```sh
-   firebase deploy --only firestore:rules,firestore:indexes --config firebase/firebase.json --project qcris-gastos-diarios
+   pnpm deploy:rules
    ```
 4. **iOS app config**: ✅ done — `apps/ios/Gastos/Resources/GoogleService-Info.plist`
    carries the real `CLIENT_ID` / `REVERSED_CLIENT_ID` (downloaded after enabling
@@ -237,11 +237,10 @@ ever worth taking — and rehearsing it against production is not rehearsing.
 # 1. The emulator, under the app's OWN project id (this matters: started
 #    under another one, isMember()'s get() resolves in a namespace with no
 #    household and every subcollection reads back empty).
-firebase emulators:start --only auth,firestore \
-  --config firebase/firebase.json --project qcris-gastos-diarios
+pnpm emulators
 
 # 2. Restore into it and look.
-pnpm restore backups/gastos-diarios-<stamp>.json
+pnpm restore backups/gastos-production-<stamp>.json
 
 # 3. Prove the round trip, which is the actual test: back the emulator up
 #    again and diff the two dumps. They should differ only in exportedAt.
@@ -300,8 +299,10 @@ downloadable by anyone, and the key that takes a dump is a production admin
 credential. Both the workflow and the `FIREBASE_SERVICE_ACCOUNT` secret were
 removed from here, so publishing this repo cannot publish either.
 
-On this machine, `~/Library/LaunchAgents/dev.cardozo.gastos.backup.plist` takes
-one every Thursday as well — see "La máquina" in `docs/reglas.md`.
+That is the only scheduled backup. A launchd agent on the development machine
+used to take another every Thursday; it was removed on 2026-12-11, having not
+fired since 2026-11-19 without anything saying so. `pnpm backup` by hand is
+what runs before a change that moves data.
 
 
 One thing to know, and it is why the dump is now COMMITTED rather than kept as

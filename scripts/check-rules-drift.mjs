@@ -16,7 +16,7 @@
 // Reads from scripts/project.json: projectId, firebaseDir.
 
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { loadFirebaseAdmin } from "./lib/admin.mjs";
 import { loadProject } from "./lib/project.mjs";
 import { loadServiceAccount } from "./lib/credentials.mjs";
@@ -82,8 +82,7 @@ async function main() {
       `  deployed lines:   ${deployedLines.length}\n` +
       `  repo lines:       ${localLines.length}\n\n` +
       `  Deploy with:\n` +
-      `    firebase deploy --only firestore:rules ` +
-      `--config ${relative(root, join(firebaseDir, "firebase.json"))} --project ${projectId}\n`,
+      `    pnpm deploy:rules\n`,
   );
   // The first differing line, which is usually enough to recognise which
   // change never went out.

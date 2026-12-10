@@ -49,7 +49,9 @@ overrides:
   # removing an IN_PLACE hook leaves a detached subtree executable
   # (GHSA-55q2-fjhq-7xh7). A patch bump upstream of a patch release, so the
   # API is unchanged; dropped once jspdf ships it itself.
-  dompurify: ^3.4.14
+  # Raised to ^3.5.0 on 11/12/2026: two more advisories (one high) below
+  # 3.5.0, and this one reaches the browser through the PDF export.
+  dompurify: ^3.5.0
   # All dev-only, and all reached through firebase-tools / firebase-admin,
   # which pin them transitively. Each is a patch or minor inside the same
   # major, so the API is unchanged and the override goes away the moment the
@@ -79,6 +81,12 @@ overrides:
   fast-uri: ^3.1.9
   qs: ^6.16.1
   ws: ^8.23.0
+  # tar 7.x (18 advisories, 2/12/2026, 17 of them fixed only in 8.0) — the
+  # one override here that crosses a major, on Cristian's say-so (11/12/2026).
+  # Safe because of where it is used: firebase-tools requires it only to pack
+  # App Hosting and Functions deploys, which this project never does, and
+  # node-gyp — whose own latest already asks ^8 — only to build re2.
+  tar: ^8.0.2
   websocket-driver: ^0.8.0
   cross-spawn: ^7.1.0
   fast-xml-parser: ^5.12.0

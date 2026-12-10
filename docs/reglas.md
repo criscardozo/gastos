@@ -39,6 +39,7 @@ era suyo ni hacía falta se borró.
 | 2/10/2026 | Decimales con punto, sin separador de miles. |
 | 22/10/2026 | Kyber se retira; Gastos se queda con todo lo que usaba. |
 | 23/10/2026 | La CI vuelve, porque en un repo público cuesta cero. Fuera la regla de «sin subagentes», que no era suya. |
+| 11/12/2026 | Sobre la revisión del 10/12: «hace todas las tandas». `tar` salta a la major 8. El backup local se saca: «que solo quede en github». Los pesos siguen sin separador de miles. La hoja de gastos recurrentes ya no se abre sola. |
 | 26/10/2026 | El banco dejó de mandar los mails. Los cargos llegan desde la notificación de BBVA (acción «Cargo del banco» en Atajos): un miembro puede crear un cargo, con la forma validada por las reglas; y la deduplicación es por mismo USD, misma tarjeta y misma fecha, aceptando que dos compras idénticas el mismo día queden como una. |
 
 ## Publicar
@@ -130,13 +131,11 @@ Lo de este proyecto:
   nuevo. Se apaga con `gh workflow disable ci.yml -R criscardozo/gastos`.
 - **Backups.** El semanal corre en el repo privado `criscardozo/my-apps-backups`
   (miércoles 20:00 UTC), que commitea el dump; está ahí y no acá porque un
-  artefacto de un repo público lo puede bajar cualquiera. Además, un launchd de
-  esta máquina toma uno cada jueves a las 06:00
-  (`~/Library/LaunchAgents/dev.cardozo.gastos.backup.plist`, log en
-  `~/Library/Logs/gastos-backup.log`). **Ese plist lleva la ruta del repo
-  escrita adentro**: al mover la carpeta hay que corregirla a mano y
-  dispararlo con `launchctl kickstart -k gui/$(id -u)/dev.cardozo.gastos.backup`
-  para verlo escribir. Ya pasó dos veces (16/9 y 23/10/2026).
+  artefacto de un repo público lo puede bajar cualquiera. Es el único: el
+  launchd que tomaba otro cada jueves en esta máquina se sacó el 11/12/2026
+  (Cristian: «que solo quede en github»). No corría desde el 19/11, porque a
+  las 06:00 la Mac estaba dormida, y nada lo decía. `pnpm backup` a mano sigue
+  existiendo, y es el que se corre antes de un cambio que mueve datos.
 - **Emuladores** en el bloque de puertos propio de `firebase/firebase.json`, y
   levantados con `--project qcris-gastos-diarios` (ver `CLAUDE.md`).
 - El `.xcodeproj` no se trackea: un clon limpio necesita `xcodegen` antes de

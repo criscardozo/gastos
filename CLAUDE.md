@@ -114,7 +114,10 @@ All JS commands run from the repo root (pnpm workspace):
   build), restaura los perfiles si falla y aborta si la firma emitida dura menos
   de un día. Antes de tocar nada lee la lista de Apple IDs de Xcode: si está
   vacía corta ahí (hay que volver a agregar la cuenta con +), sin compilar.
-- Deploy rules: `firebase deploy --only firestore:rules,firestore:indexes --config firebase/firebase.json --project qcris-gastos-diarios`.
+- Deploy rules: `pnpm deploy:rules` (rules + indexes). Both it and `pnpm emulators`
+  run the workspace's own firebase-tools (`firebase/rules-tests`), the one CI
+  and `test:rules` use, never a global `firebase`: on this machine the global
+  one was an x86 binary and stopped starting when Rosetta went (2026-12-10).
 - `pnpm backup` dumps the whole project to `backups/` (gitignored), and
   `pnpm restore <file>` puts one back — into the EMULATOR unless
   `--production`, because a backup nobody has read back is a hope.
@@ -125,7 +128,6 @@ All JS commands run from the repo root (pnpm workspace):
   downloadable by anyone, and the credential that takes the dump is a
   production admin key. Neither the workflow nor the
   `FIREBASE_SERVICE_ACCOUNT` secret is in this repo now.
-  On this machine a launchd agent also takes one every Thursday — see "La
-  máquina" in [`docs/reglas.md`](docs/reglas.md); its plist hard-codes the
-  repo path, so moving the folder breaks it.
+  That is the only scheduled one: the local launchd agent was removed on
+  2026-12-11 (Cristian: only GitHub).
 - One-time console setup (Firestore db creation, Google provider, Vercel): `docs/setup.md`. Distribution is free-account sideload (7-day signing expiry) until the Apple Developer decision (PLAN Phase 5).

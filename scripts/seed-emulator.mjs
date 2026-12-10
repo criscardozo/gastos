@@ -15,8 +15,7 @@
 // The delete-then-recreate that started all this simply is not needed.
 //
 // Usage:
-//   1. firebase emulators:start --only auth,firestore \
-//        --config firebase/firebase.json --project qcris-gastos-diarios
+//   1. pnpm emulators   (auth, firestore, under the app's project id)
 //
 //      The project id MUST be the app's own (the one in its
 //      GoogleService-Info.plist). Start the suite under any other id and the
@@ -430,7 +429,7 @@ async function main() {
     // Only the unpriced one. The Opal charge is left WAITING on purpose: the
     // flow worth exercising by hand is making a rule from a charge and seeing
     // that charge filed before the dialog closes.
-    ["rule-cafe", "Cafe", "food", "Café", null],
+    ["rule-cafe", "Cafe", "coffee", "Café", null],
   ];
   for (const [id, pattern, categoryId, note, amountAudCents] of recurringRules) {
     await put(`households/${householdId}/recurringRules/${id}`, {
