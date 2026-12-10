@@ -172,6 +172,16 @@ export default function DataPage() {
     setCategoryFilter(null);
     setAcceptUnverified(false);
   }
+  // The consent was to the unverified rows on screen, so it also goes when
+  // the category filter changes: ticked with one category shown, then
+  // widened to all, it exported rows nobody had agreed to (2026-12-10
+  // review, WEB-33).
+  const consentKey = `${rangeKey}|${categoryFilter?.join(",") ?? "*"}`;
+  const [seenConsent, setSeenConsent] = useState(consentKey);
+  if (seenConsent !== consentKey) {
+    setSeenConsent(consentKey);
+    setAcceptUnverified(false);
+  }
 
   if (household === null || user === null) return null;
 

@@ -156,12 +156,29 @@ async function main() {
   const db = getFirestore();
   const counts = {};
   let missing = 0;
+  // Says how far it got when it stops half way. A failure at document 300 of
+  // 900 used to print a stack trace and nothing else, leaving the target part
+  // old and part new with no number to go on (2026-12-10 review, INF-17).
+  let written = 0;
+  const total = writes.filter((w) => w.data !== null).length;
   for (const { collection, id, data } of writes) {
     if (data === null) {
       missing += 1;
       continue;
     }
-    await db.collection(collection).doc(id).set(data);
+    try {
+      await db.collection(collection).doc(id).set(data);
+    } catch (error) {
+      console.error(
+        `\nrestore STOPPED at ${collection}/${id}: ${written} of ${total} ` +
+          `documents written before it. The target is part old, part new.`,
+      );
+      for (const [path, n] of Object.entries(counts).sort()) {
+        console.error(`  ${n.toString().padStart(5)}  ${path}`);
+      }
+      throw error;
+    }
+    written += 1;
     counts[collection] = (counts[collection] ?? 0) + 1;
   }
   console.log(`\nrestored from ${file} (exported ${dump.exportedAt}):`);

@@ -1156,28 +1156,33 @@ final class FirestoreService {
     /// aggregation (1 billed read) instead of fetching every expense doc.
     /// Bounded range as always. nil on failure (e.g. offline) so callers
     /// keep their cached value.
-    /// Server-side SUM for a past period (1 read). `categoryIds` restricts it
-    /// to the categories that count towards the budget; nil means all of them,
-    /// which keeps the query index-free. At most 30 ids — the rules' cap on the
+    /// Server-side SUM for a past period. `excluding` lists the categories
+    /// that do NOT count towards the budget; the total is everything minus
+    /// them (2 reads), or everything (1 read, index-free) when nil. Excluded
+    /// rather than included so a deleted category's expenses count, as they
+    /// do on screen (IOS-27). At most 30 ids — the rules' cap on the
     /// categories map, which is also Firestore's `in` limit.
     func fetchSpentCents(
         householdId: String,
         startDate: String,
         endDate: String,
-        categoryIds: [String]? = nil
+        excluding: [String]? = nil
     ) async -> Int? {
-        if let categoryIds, categoryIds.isEmpty { return 0 }
-        let sum = AggregateField.sum("amountCents")
-        var query: Query = db.collection("households").document(householdId)
+        let range: Query = db.collection("households").document(householdId)
             .collection("expenses")
             .whereField("date", isGreaterThanOrEqualTo: startDate)
             .whereField("date", isLessThanOrEqualTo: endDate)
-        if let categoryIds {
-            query = query.whereField("categoryId", in: categoryIds)
+        func total(_ query: Query) async -> Int? {
+            let sum = AggregateField.sum("amountCents")
+            guard let snapshot = try? await query.aggregate([sum]).getAggregation(source: .server)
+            else { return nil }
+            return (snapshot.get(sum) as? NSNumber)?.intValue ?? 0
         }
-        guard let snapshot = try? await query.aggregate([sum]).getAggregation(source: .server)
-        else { return nil }
-        return (snapshot.get(sum) as? NSNumber)?.intValue
+        guard let excluding, !excluding.isEmpty else { return await total(range) }
+        async let all = total(range)
+        async let out = total(range.whereField("categoryId", in: excluding))
+        guard let everything = await all, let left = await out else { return nil }
+        return everything - left
     }
 
     // MARK: - Categories (entries of the household doc's categories map)
@@ -1278,8 +1283,13 @@ final class FirestoreService {
     /// pays, and there are a dozen of them. The cap is a backstop rather than a
     /// page, and it is the web's (listener-limits.test.ts). The money they cost
     /// lives in `expenses`, which is bounded by date like always.
+    /// `onError`, when given, is called INSTEAD of handing on an empty list:
+    /// the screen keeps what it last read and can say the read failed, rather
+    /// than drawing "no services" (2026-12-10 review, IOS-28). Without it, the
+    /// old behaviour.
     func listenServices(
         householdId: String,
+        onError: (() -> Void)? = nil,
         onChange: @escaping ([ServiceDoc]) -> Void
     ) -> ListenerRegistration {
         db.collection("households").document(householdId)
@@ -1291,6 +1301,7 @@ final class FirestoreService {
             .limit(to: 60)
             .addSnapshotListener { [weak self] snapshot, error in
                 if let error { self?.reportListen("services", error) }
+                if snapshot == nil, let onError { onError(); return }
                 onChange(snapshot?.documents.compactMap {
                     Self.decode($0, as: ServiceDoc.self, in: "services")
                 } ?? [])
@@ -1527,8 +1538,10 @@ final class FirestoreService {
     // MARK: - Card statements
 
     /// Newest first, so index 0 is the open one.
+    /// `onError`: as in listenServices.
     func listenCardStatements(
         householdId: String,
+        onError: (() -> Void)? = nil,
         onChange: @escaping ([CardStatement]) -> Void
     ) -> ListenerRegistration {
         db.collection("households").document(householdId)
@@ -1537,6 +1550,7 @@ final class FirestoreService {
             .limit(to: 24)
             .addSnapshotListener { [weak self] snapshot, error in
                 if let error { self?.reportListen("cardStatements", error) }
+                if snapshot == nil, let onError { onError(); return }
                 onChange(snapshot?.documents.compactMap {
                     Self.decode($0, as: CardStatement.self, in: "cardStatements")
                 } ?? [])

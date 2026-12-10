@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import {
   inBudgetFilter,
+  unbudgetedCategoryIds,
   FIRESTORE_IN_LIMIT,
   MAX_CATEGORIES,
   firstCategoryId,
@@ -109,6 +110,14 @@ describe("inBudgetFilter", () => {
     const counts = inBudgetFilter(categories);
     expect(counts("food")).toBe(true);
     expect(counts("rent")).toBe(false);
+  });
+
+  it("counts a category that no longer exists, as the server totals do (IOS-27)", () => {
+    // Deleted with expenses still in it: not known NOT to count, so it counts
+    // — the same answer as with no category excluded at all.
+    expect(inBudgetFilter(categories)("deleted")).toBe(true);
+    expect(unbudgetedCategoryIds(categories)).toEqual(["rent"]);
+    expect(unbudgetedCategoryIds({ food: categories.food })).toBeNull();
   });
 
   it("lets everything through when every category counts", () => {

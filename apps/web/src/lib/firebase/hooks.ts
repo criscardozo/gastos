@@ -550,7 +550,7 @@ const periodTotalsCache = new Map<string, { promise: Promise<number>; at: number
 function totalCacheKey(
   householdId: string,
   range: PeriodRange,
-  categoryIds: string[] | null = null,
+  excludedIds: string[] | null = null,
 ): string {
   // BOTH ends of the range belong in the key. Keying on the start alone made a
   // fortnight beginning on the 1st share an entry with that whole month, so
@@ -558,26 +558,26 @@ function totalCacheKey(
   // fortnight's spending, or the trend bar showing a month's.
   // The filter is part of the identity too: excluding a category must not read
   // a total that was computed while it still counted.
-  const scope = categoryIds === null ? "all" : [...categoryIds].sort().join("+");
+  const scope = excludedIds === null ? "all" : [...excludedIds].sort().join("+");
   return `${householdId}/${range.startDate}_${range.endDate}/${scope}`;
 }
 
 /** Seed the cache from live listener data (e.g. while a past period is
  * open its docs are already on the client — no aggregation read needed). */
 /** Seeds the cache for a period whose docs are already on the client.
- * `categoryIds` must match what the reader will ask for. */
+ * `excludedIds` must match what the reader will ask for. */
 export function primePeriodTotal(
   householdId: string,
   range: PeriodRange,
   totalCents: number,
-  categoryIds: string[] | null = null,
+  excludedIds: string[] | null = null,
 ): void {
   // Never prime a zero: a listener that hasn't delivered yet is indistinguishable
   // from a period with no spending, and caching that zero poisons every later
   // reader (it once made a period carry over its FULL budget as "leftover").
   // A genuinely empty period just costs one cheap aggregation instead.
   if (totalCents <= 0) return;
-  periodTotalsCache.set(totalCacheKey(householdId, range, categoryIds), {
+  periodTotalsCache.set(totalCacheKey(householdId, range, excludedIds), {
     promise: Promise.resolve(totalCents),
     at: Date.now(),
   });
@@ -605,7 +605,7 @@ export function useMonthTotal(
   householdId: string | null,
   /** Any date inside the month, "YYYY-MM-DD" in the household timezone. */
   today: string | null,
-  categoryIds: string[] | null = null,
+  excludedIds: string[] | null = null,
   refreshKey: string | null = "",
 ): {
   total: number | null;
@@ -621,8 +621,8 @@ export function useMonthTotal(
     return monthRange(today);
   }, [today]);
   const serializedCategories = useMemo(
-    () => (categoryIds === null ? "" : [...categoryIds].sort().join("+")),
-    [categoryIds],
+    () => (excludedIds === null ? "" : [...excludedIds].sort().join("+")),
+    [excludedIds],
   );
 
   // Which month the figure on screen belongs to. A refresh of the SAME month
@@ -683,13 +683,13 @@ export function fetchPeriodSpent(
   db: Firestore,
   householdId: string,
   range: PeriodRange,
-  categoryIds: string[] | null,
+  excludedIds: string[] | null,
 ): Promise<number> {
   // Deliberately bypasses the cache. This figure decides real money — how much
   // budget the next period starts with — and the cache can legitimately hold a
   // value primed from a listener that hadn't delivered yet. One extra read,
   // once per period, is the right price for not carrying over a wrong number.
-  return fetchPeriodTotal(db, householdId, range, categoryIds, true);
+  return fetchPeriodTotal(db, householdId, range, excludedIds, true);
 }
 
 function fetchPeriodTotal(
@@ -697,30 +697,40 @@ function fetchPeriodTotal(
   householdId: string,
   range: PeriodRange,
   /** null ⇒ every category counts, so no filter is needed (and no composite
-   * index either). Otherwise the ids that count, at most 30 — the same cap the
-   * rules put on the categories map, which is also Firestore's `in` limit. */
-  categoryIds: string[] | null,
+   * index either). Otherwise the ids that do NOT count, at most 30 — the same
+   * cap the rules put on the categories map, which is also Firestore's `in`
+   * limit. Excluded rather than included: an expense in a category that has
+   * since been deleted counts on screen (it is not known NOT to count), and a
+   * sum over the ids that count left it out, so past totals, the month and
+   * the carry-over came out lower than what the period had shown (2026-12-10
+   * review, IOS-27). */
+  excludedIds: string[] | null,
   /** Skip the cached value (still refreshes it) — see fetchPeriodSpent. */
   bypassCache = false,
 ): Promise<number> {
-  const key = totalCacheKey(householdId, range, categoryIds);
+  const key = totalCacheKey(householdId, range, excludedIds);
   const cached = periodTotalsCache.get(key);
   if (cached !== undefined && !bypassCache && Date.now() - cached.at < TOTAL_TTL_MS) {
     return cached.promise;
   }
-  // Nothing counts towards the budget — no query to run.
-  if (categoryIds !== null && categoryIds.length === 0) {
-    return Promise.resolve(0);
-  }
-  const constraints = [
+  const inRange = [
     where("date", ">=", range.startDate),
     where("date", "<=", range.endDate),
-    ...(categoryIds !== null ? [where("categoryId", "in", categoryIds)] : []),
   ];
-  const promise = getAggregateFromServer(
-    query(collection(db, "households", householdId, "expenses"), ...constraints),
-    { total: sum("amountCents") },
-  ).then((snap) => snap.data().total ?? 0);
+  const expenses = collection(db, "households", householdId, "expenses");
+  const sumOf = (constraints: ReturnType<typeof where>[]) =>
+    getAggregateFromServer(query(expenses, ...constraints), {
+      total: sum("amountCents"),
+    }).then((snap) => snap.data().total ?? 0);
+  // Everything, minus what does not count: two reads when something is
+  // excluded, one when nothing is.
+  const promise =
+    excludedIds === null || excludedIds.length === 0
+      ? sumOf(inRange)
+      : Promise.all([
+          sumOf(inRange),
+          sumOf([...inRange, where("categoryId", "in", excludedIds)]),
+        ]).then(([all, excluded]) => all - excluded);
   const entry = { promise, at: Date.now() };
   periodTotalsCache.set(key, entry);
   // Don't cache failures — the next render retries. Only this entry: a newer
@@ -740,8 +750,8 @@ function fetchPeriodTotal(
 export function usePastPeriodTotals(
   householdId: string | null,
   periods: PeriodRange[],
-  /** Categories that count towards the budget; null ⇒ all of them. */
-  categoryIds: string[] | null = null,
+  /** Categories that do NOT count towards the budget; null ⇒ all count. */
+  excludedIds: string[] | null = null,
 ): Record<string, number> {
   const [totals, setTotals] = useState<Record<string, number>>({});
   // Asked again when the tab regains focus; the cache answers anything that
@@ -760,8 +770,8 @@ export function usePastPeriodTotals(
   );
   // Same reason as above: key the effect on the VALUES of the filter.
   const serializedCategories = useMemo(
-    () => (categoryIds === null ? "" : [...categoryIds].sort().join("+")),
-    [categoryIds],
+    () => (excludedIds === null ? "" : [...excludedIds].sort().join("+")),
+    [excludedIds],
   );
 
   useEffect(() => {

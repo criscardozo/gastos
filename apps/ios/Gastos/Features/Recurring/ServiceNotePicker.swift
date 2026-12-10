@@ -31,7 +31,9 @@ final class ServiceNotePicker {
     func sync(categoryId: String, householdId: String?, db: FirestoreService) {
         guard categoryId == ServiceLogic.categoryId else { return }
         guard listener == nil, let householdId else { return }
-        listener = db.listenServices(householdId: householdId) { [weak self] docs in
+        // A failed read keeps the names last read, so the note is still
+        // checked against them rather than falling back to free text (IOS-28).
+        listener = db.listenServices(householdId: householdId, onError: {}) { [weak self] docs in
             self?.services = docs
         }
     }

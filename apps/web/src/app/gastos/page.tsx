@@ -909,39 +909,41 @@ export default function ExpensesPage() {
             // opened this sits on a pending charge, so that charge is the
             // whole reason the rule exists — leaving it in the list until the
             // next launch made the rule look like it had not worked.
-            write(
-              (async () => {
-                const ruleId = await addRecurringRule(
+            // Written and moved on: the id is minted locally, so nothing here
+            // waits for the server (WEB-25).
+            const { id: ruleId, written } = addRecurringRule(
+              fb.db,
+              household.id,
+              user.uid,
+              input,
+            );
+            write(written);
+            // An archived category takes no new expenses; the rule waits
+            // for it to come back, as the automatic run does (WEB-26).
+            const claims = isArchived(categoriesById?.[input.categoryId])
+              ? []
+              : claimsOfOneRule(pendingCharges, { id: ruleId, ...input }, learnedRate);
+            for (const claim of claims) {
+              if (claim.amountAudCents === null) continue;
+              // Filed by this visit, like everything the prompt files, so
+              // an undo is not filed back by the next arrival.
+              filedChargeIds.current.add(claim.charge.id);
+              write(
+                fileRecurringExpense(
                   fb.db,
                   household.id,
                   user.uid,
-                  input,
-                );
-                for (const claim of claimsOfOneRule(
-                  pendingCharges,
-                  { id: ruleId, ...input },
-                  learnedRate,
-                )) {
-                  if (claim.amountAudCents === null) continue;
-                  // Filed by this visit, like everything the prompt files, so
-                  // an undo is not filed back by the next arrival.
-                  filedChargeIds.current.add(claim.charge.id);
-                  await fileRecurringExpense(
-                    fb.db,
-                    household.id,
-                    user.uid,
-                    claim.charge,
-                    {
-                      id: ruleId,
-                      categoryId: input.categoryId,
-                      note: input.note,
-                    },
-                    claim.amountAudCents,
-                    claim.estimated,
-                  );
-                }
-              })(),
-            );
+                  claim.charge,
+                  {
+                    id: ruleId,
+                    categoryId: input.categoryId,
+                    note: input.note,
+                  },
+                  claim.amountAudCents,
+                  claim.estimated,
+                ),
+              );
+            }
             setRuleSeed(null);
           }}
           onDelete={null}

@@ -42,7 +42,7 @@ import {
 import { decoded } from "@/lib/firebase/shape";
 import { ensureUserDoc, materializePeriods } from "@/lib/firebase/mutations";
 import { fetchPeriodSpent } from "@/lib/firebase/hooks";
-import { budgetCategoryIds, allCategoriesCount } from "@/lib/categories";
+import { unbudgetedCategoryIds } from "@/lib/categories";
 import {
   cascadeMaterialization,
   containsDate,
@@ -491,9 +491,7 @@ export function Providers({ children }: { children: ReactNode }) {
       if (household.defaultBudget.rollover !== true || lastPeriod === null) {
         return 0;
       }
-      const categoryIds = allCategoriesCount(household.categories)
-        ? null
-        : budgetCategoryIds(household.categories);
+      const categoryIds = unbudgetedCategoryIds(household.categories);
       const spent = await fetchPeriodSpent(
         fb.db,
         householdId,

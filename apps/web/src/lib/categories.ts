@@ -63,6 +63,21 @@ export function budgetCategoryIds(
     .map(([id]) => id);
 }
 
+/**
+ * Ids of the categories that do NOT count against the budget, or null when
+ * every one counts — the shape the server-side totals take. A total is
+ * everything minus these, so an expense whose category no longer exists
+ * counts, as it does in every sum on screen (2026-12-10 review, IOS-27).
+ */
+export function unbudgetedCategoryIds(
+  categories: Record<string, CategoryDef>,
+): string[] | null {
+  const ids = Object.entries(categories)
+    .filter(([, def]) => !countsToBudget(def))
+    .map(([id]) => id);
+  return ids.length === 0 ? null : ids;
+}
+
 /** True when every category counts — the common case, where totals need no
  * category filtering at all. */
 export function allCategoriesCount(
@@ -84,8 +99,11 @@ export function inBudgetFilter(
   categories: Record<string, CategoryDef>,
 ): (categoryId: string) => boolean {
   if (allCategoriesCount(categories)) return () => true;
-  const ids = new Set(budgetCategoryIds(categories));
-  return (categoryId) => ids.has(categoryId);
+  // Excluded, not included: a category that has since been deleted is not
+  // known NOT to count, so its expenses count — as iOS always counted them,
+  // and as the server totals now do (IOS-27).
+  const out = new Set(unbudgetedCategoryIds(categories));
+  return (categoryId) => !out.has(categoryId);
 }
 
 /** The categories map to store on a new household document. */

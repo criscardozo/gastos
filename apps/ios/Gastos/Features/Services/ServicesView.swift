@@ -28,7 +28,12 @@ struct ServicesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 header
 
-                if store.loading && store.services.isEmpty {
+                if store.servicesFailed && store.services.isEmpty {
+                    // Not "no services yet": the read failed (IOS-28).
+                    Text(l10n.t("error.read.title"))
+                        .appFont(13, .semibold)
+                        .foregroundStyle(Theme.inkTertiary)
+                } else if store.loading && store.services.isEmpty {
                     Text(l10n.t("common.loading"))
                         .appFont(13)
                         .foregroundStyle(Theme.inkTertiary)
@@ -39,7 +44,11 @@ struct ServicesView: View {
                     ForEach(store.sorted(today: model.today)) { service in
                         ServiceRow(
                             service: service,
-                            status: store.statuses[service.id],
+                            // No month status when this month's expenses
+                            // could not be read: every bill would say "not
+                            // charged yet", a claim about the bank made from
+                            // a failed read (IOS-28; the web's WEB-3).
+                            status: store.monthFailed ? nil : store.statuses[service.id],
                             today: model.today,
                             l10n: l10n,
                             timeZone: model.householdTimeZone,
@@ -90,6 +99,12 @@ struct ServicesView: View {
             )
         }
         .onDisappear { store.stop() }
+        // Left open across a month turn, it kept last month's statuses and
+        // totals against this month's due dates (2026-12-10 review, IOS-29).
+        .onChange(of: String(model.observedDay.prefix(7))) {
+            store.stop()
+            store.start(householdId: model.household?.id, today: model.today, db: model.db)
+        }
     }
 
     /// The month this screen is about, under the navigation bar's title.
@@ -378,6 +393,11 @@ final class ServicesStore {
     private(set) var services: [ServiceDoc] = []
     private(set) var monthExpenses: [Expense] = []
     private(set) var loading = true
+    /// The register could not be read: not the same as an empty one.
+    private(set) var servicesFailed = false
+    /// This month's expenses could not be read, so nothing about what was
+    /// charged can be said.
+    private(set) var monthFailed = false
 
     enum LastMonth: Equatable {
         case loading
@@ -425,17 +445,28 @@ final class ServicesStore {
             }
         }
         let bounds = PeriodLogic.monthRange(containing: today)
-        serviceListener = db.listenServices(householdId: householdId) { [weak self] docs in
+        servicesFailed = false
+        monthFailed = false
+        serviceListener = db.listenServices(
+            householdId: householdId,
+            onError: { [weak self] in
+                self?.servicesFailed = true
+                self?.loading = false
+            }
+        ) { [weak self] docs in
             self?.services = docs
+            self?.servicesFailed = false
             self?.loading = false
         }
         // This month's expenses, bounded by date like every query in the app.
         expenseListener = db.listenExpenses(
             householdId: householdId,
             startDate: bounds.start.raw,
-            endDate: bounds.end.raw
+            endDate: bounds.end.raw,
+            onError: { [weak self] in self?.monthFailed = true }
         ) { [weak self] items in
             self?.monthExpenses = items.map(\.expense)
+            self?.monthFailed = false
         }
     }
 

@@ -1078,21 +1078,26 @@ function recurringFields(input: RecurringRuleInput) {
   };
 }
 
-/** Returns the new rule's id, so the caller can apply it straight away. */
-export async function addRecurringRule(
+/**
+ * The new rule's id at once, so the caller can apply it straight away, and
+ * the write to hand to `write()`. The id is minted locally: waiting for the
+ * server to get it held the charges the rule matched until the write was
+ * acknowledged — offline, until the next visit (2026-12-10 review, WEB-25).
+ */
+export function addRecurringRule(
   db: Firestore,
   householdId: string,
   uid: string,
   input: RecurringRuleInput,
-): Promise<string> {
+): { id: string; written: Promise<void> } {
   const ref = doc(collection(db, "households", householdId, "recurringRules"));
-  await setDoc(ref, {
+  const written = setDoc(ref, {
     ...recurringFields(input),
     createdBy: uid,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
-  return ref.id;
+  return { id: ref.id, written };
 }
 
 export async function updateRecurringRule(

@@ -46,12 +46,16 @@ extension AppModel {
         viewedPeriod?.startDate == currentPeriod?.startDate
     }
 
-    /// Ids of the categories that count towards the budget, or nil when they
-    /// all do (the common case — no filter, no composite index needed).
-    var budgetCategoryIds: [String]? {
+    /// Ids of the categories that do NOT count towards the budget, or nil
+    /// when they all do (the common case — no filter, no composite index).
+    /// The server totals are everything minus these, so a deleted category's
+    /// expenses count there as they do in `countsToBudget` below. They used to
+    /// sum only the ids that count, which left those expenses out of past
+    /// totals, the month and the carry-over (2026-12-10 review, IOS-27).
+    var unbudgetedCategoryIds: [String]? {
         guard let categories = household?.categories else { return nil }
-        guard categories.values.contains(where: { !$0.isBudgeted }) else { return nil }
-        return categories.filter { $0.value.isBudgeted }.map(\.key)
+        let out = categories.filter { !$0.value.isBudgeted }.map(\.key)
+        return out.isEmpty ? nil : out
     }
 
     /// True when the expense's category counts against the budget. A deleted

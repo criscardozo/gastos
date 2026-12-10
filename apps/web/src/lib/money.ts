@@ -179,6 +179,11 @@ export function parseAmountToCents(
 
   // More than one "." left means the input was never a number.
   if ((normalized.match(/\./g) ?? []).length > 1) return null;
+  // More than two decimals is refused, not rounded: "12.345" was saved as
+  // 12.34, a figure nobody typed, with nothing on screen saying so (2026-12-10
+  // review, WEB-22). The iPhone's field cannot take a third decimal at all.
+  const fraction = normalized.split(".")[1];
+  if (fraction !== undefined && fraction.length > 2) return null;
   const value = Number(normalized);
   if (!Number.isFinite(value) || value <= 0) return null;
   const cents = Math.round(value * 100);

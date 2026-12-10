@@ -499,7 +499,9 @@ final class CardsStore {
         self.db = db
         self.fallbackRate = fallbackRate
         self.today = today
-        statementListener = db.listenCardStatements(householdId: householdId) { [weak self] docs in
+        // A failed read keeps the statements last read instead of emptying
+        // the screen; the read alert says what happened (IOS-28).
+        statementListener = db.listenCardStatements(householdId: householdId, onError: {}) { [weak self] docs in
             guard let self else { return }
             let wasEmpty = self.statements.isEmpty
             self.statements = docs

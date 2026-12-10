@@ -715,8 +715,16 @@ service cloud.firestore {
         // it holds no expenses (those live in `expenses`, bucketed by date) and
         // no decision (that is what confirmedAt records), and materialization
         // recreates the chain from the stretched end date.
+        //
+        // And only a recent one, like branches (b) and (d) above: an old
+        // unanswered period could otherwise be deleted and created again under
+        // the same id with a later end date, laid over the periods that
+        // followed it — the move the three-day fence exists to stop (2026-12-10
+        // review, INF-12). The stretch's caller deletes a period that has not
+        // even started.
         allow delete: if isMember(householdId)
-          && !('confirmedAt' in resource.data);
+          && !('confirmedAt' in resource.data)
+          && isRecentPeriod(resource.data);
       }
 
       // ------------------------ services ------------------------

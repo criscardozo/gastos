@@ -35,8 +35,7 @@ import { CurrencyTag } from "@/components/ui/marks";
 import { formatCents, formatCentsCompact } from "@/lib/money";
 import { formatPeriodRange, formatShortDate } from "@/lib/dates";
 import {
-  allCategoriesCount,
-  budgetCategoryIds,
+  unbudgetedCategoryIds,
   categoryCircleBg,
   categoryColor,
   countsToBudget,
@@ -63,13 +62,11 @@ export default function DashboardPage() {
   const { household, periods, currentPeriod, today } = useHousehold();
   const categoryLabel = useCategoryLabel();
 
-  // Budget maths only sees categories flagged as counting. `null` means every
-  // category counts, which keeps the unfiltered (index-free) aggregation.
+  // The categories that do NOT count, for the server-side totals (everything
+  // minus these). `null` means every category counts, which keeps a single
+  // unfiltered (index-free) aggregation.
   const budgetCategories = useMemo(
-    () =>
-      household === null || allCategoriesCount(household.categories)
-        ? null
-        : budgetCategoryIds(household.categories),
+    () => (household === null ? null : unbudgetedCategoryIds(household.categories)),
     [household],
   );
   const countsInBudget = useMemo(

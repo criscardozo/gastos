@@ -316,7 +316,21 @@ enum BankAlerts {
               // earlier would be summed short, so it is left to the open app.
               start.raw >= from.raw
         else { return nil }
-        let spent = expenses
+        // The expenses above stop at today; one dated later in this period
+        // counts in the app, so it has to count here too, or the widget's
+        // figure flipped between the two (2026-12-10 review, IOS-25). One
+        // more bounded read, and none when the period ends today.
+        var inPeriod = expenses
+        if period.endDate > today.raw {
+            guard let later = try? await firestore.fetchExpenses(
+                householdId: householdId,
+                startDate: PeriodLogic.addDays(today, 1).raw,
+                endDate: period.endDate,
+                source: .server
+            ) else { return nil }
+            inPeriod += later
+        }
+        let spent = inPeriod
             .filter { $0.date >= period.startDate && $0.date <= period.endDate }
             .filter { household.categories[$0.categoryId]?.isBudgeted ?? true }
             .reduce(0) { $0 + $1.amountCents }

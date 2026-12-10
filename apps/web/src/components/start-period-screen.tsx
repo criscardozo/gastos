@@ -36,7 +36,7 @@ import {
   updatePeriodAmount,
 } from "@/lib/firebase/mutations";
 import { fetchPeriodSpent } from "@/lib/firebase/hooks";
-import { allCategoriesCount, budgetCategoryIds } from "@/lib/categories";
+import { unbudgetedCategoryIds } from "@/lib/categories";
 import { centsToInput, formatCents, formatCentsCompact } from "@/lib/money";
 import { formatLongDate, formatPeriodRange } from "@/lib/dates";
 import {
@@ -93,9 +93,7 @@ export function StartPeriodScreen({
       return;
     }
     let cancelled = false;
-    const categoryIds = allCategoriesCount(household.categories)
-      ? null
-      : budgetCategoryIds(household.categories);
+    const categoryIds = unbudgetedCategoryIds(household.categories);
     fetchPeriodSpent(
       fb.db,
       householdId,

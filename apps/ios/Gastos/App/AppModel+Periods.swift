@@ -46,7 +46,7 @@ extension AppModel {
         let amount = household.defaultBudget.amountCents
         let wantsRollover = household.defaultBudget.rollover == true
         let previous = periods.last
-        let categoryIds = budgetCategoryIds
+        let categoryIds = unbudgetedCategoryIds
         Task {
             // With rollover on, the period that just ended hands over whatever
             // was left (or the deficit). One server-side sum ⇒ one read.
@@ -55,7 +55,7 @@ extension AppModel {
                     householdId: householdId,
                     startDate: previous.startDate,
                     endDate: previous.endDate,
-                    categoryIds: categoryIds
+                    excluding: categoryIds
                 )
             } else {
                 nil
@@ -222,14 +222,14 @@ extension AppModel {
         let type = household.defaultBudget.period
         let amount = household.defaultBudget.amountCents
         let wantsRollover = household.defaultBudget.rollover == true
-        let categoryIds = budgetCategoryIds
+        let categoryIds = unbudgetedCategoryIds
         write {
             let spent: Int? = if wantsRollover {
                 await self.firestore.fetchSpentCents(
                     householdId: householdId,
                     startDate: current.startDate,
                     endDate: early.endDate.raw,
-                    categoryIds: categoryIds
+                    excluding: categoryIds
                 )
             } else {
                 nil

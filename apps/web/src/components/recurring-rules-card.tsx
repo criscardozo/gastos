@@ -31,6 +31,7 @@ import {
 import type { Household, RecurringRuleDoc } from "@/lib/firebase/converters";
 import { pendingExpenseCharges } from "@/lib/cards";
 import { claimsOfOneRule } from "@/lib/recurring";
+import { isArchived } from "@/lib/categories";
 import { formatCents } from "@/lib/money";
 
 export function RecurringRulesCard({
@@ -79,29 +80,39 @@ export function RecurringRulesCard({
    * the whole reason the rule exists — leaving it in the list until the next
    * launch made the rule look like it had not worked.
    */
-  const saveAndApply = async (input: RecurringRuleInput, existingId?: string) => {
+  const saveAndApply = (input: RecurringRuleInput, existingId?: string) => {
     const fb = getFirebaseClient();
     if (fb === null || user === null) return;
-    const ruleId =
-      existingId ??
-      (await addRecurringRule(fb.db, household.id, user.uid, input));
-    if (existingId !== undefined) {
-      await updateRecurringRule(fb.db, household.id, existingId, input);
+    // Written and moved on: nothing waits for the server (WEB-25).
+    let ruleId = existingId;
+    if (ruleId === undefined) {
+      const added = addRecurringRule(fb.db, household.id, user.uid, input);
+      ruleId = added.id;
+      write(added.written);
+    } else {
+      write(updateRecurringRule(fb.db, household.id, ruleId, input));
     }
+    // An archived category takes no new expenses (the rules refuse them), and
+    // the automatic run already skips such a rule; saving one here filed into
+    // it and came back as an error (WEB-26). The rule is kept; it files once
+    // the category is back.
+    if (isArchived(household.categories[input.categoryId])) return;
     for (const claim of claimsOfOneRule(
       expenseCharges,
       { id: ruleId, ...input },
       learnedRate,
     )) {
       if (claim.amountAudCents === null) continue;
-      await fileRecurringExpense(
-        fb.db,
-        household.id,
-        user.uid,
-        claim.charge,
-        { id: ruleId, categoryId: input.categoryId, note: input.note },
-        claim.amountAudCents,
-        claim.estimated,
+      write(
+        fileRecurringExpense(
+          fb.db,
+          household.id,
+          user.uid,
+          claim.charge,
+          { id: ruleId, categoryId: input.categoryId, note: input.note },
+          claim.amountAudCents,
+          claim.estimated,
+        ),
       );
     }
   };
@@ -173,7 +184,7 @@ export function RecurringRulesCard({
           pendingMerchants={pendingMerchants}
           services={servicesForRule}
           onSave={(input) => {
-            write(saveAndApply(input, editing?.id));
+            saveAndApply(input, editing?.id);
             close();
           }}
           onDelete={

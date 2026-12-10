@@ -57,6 +57,14 @@ describe("parseAmountToCents on what a person types", () => {
       expect(parseAmountToCents("$42.80", locale)).toBe(4280);
     });
 
+    it(`${locale}: refuses more than two decimals instead of rounding (WEB-22)`, () => {
+      expect(parseAmountToCents("12.345", locale)).toBeNull();
+      // A thousand and fifty written the old Argentine way: refused, not read
+      // as $1.05, a figure a thousand times too small.
+      expect(parseAmountToCents("1.050", locale)).toBeNull();
+      expect(parseAmountToCents("12.34", locale)).toBe(1234);
+    });
+
     it(`${locale}: still reads the comma a hand used to type`, () => {
       expect(parseAmountToCents("12,50", locale)).toBe(1250);
       expect(parseAmountToCents("1,050", locale)).toBe(105000);

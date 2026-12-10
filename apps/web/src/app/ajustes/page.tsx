@@ -40,7 +40,7 @@ import { centsToInput, formatCents } from "@/lib/money";
 import { formatPeriodRange } from "@/lib/dates";
 import { startNextEarly, type PeriodType } from "@/lib/periods";
 import { fetchPeriodSpent } from "@/lib/firebase/hooks";
-import { allCategoriesCount, budgetCategoryIds } from "@/lib/categories";
+import { unbudgetedCategoryIds } from "@/lib/categories";
 import { useTransientFlag } from "@/components/use-transient-flag";
 import {
   applyTheme,
@@ -349,9 +349,7 @@ export default function SettingsPage() {
             fb.db,
             household.id,
             { startDate: currentPeriod.startDate, endDate: early.endDate },
-            allCategoriesCount(household.categories)
-              ? null
-              : budgetCategoryIds(household.categories),
+            unbudgetedCategoryIds(household.categories),
           ).then((spent) => currentPeriod.amountCents - spent)
         : Promise.resolve(0);
     void carry

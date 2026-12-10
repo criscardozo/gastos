@@ -58,6 +58,9 @@ final class AppModel {
     /// that expense — found nothing left to match. One purchase, counted twice
     /// (2026-12-10 review, IOS-24).
     private(set) var currentExpensesLoaded = false
+    /// Whether the last current-period snapshot held writes the server had
+    /// not acknowledged yet. See the month total in refreshExpenseListeners.
+    private var currentHadPendingWrites = false
     /// Up when the rules have something to report or to ask. Offered once per
     /// launch: postponing loses nothing, because what is left stays pending and
     /// keeps showing in Historial.
@@ -667,7 +670,7 @@ final class AppModel {
             householdId: householdId,
             startDate: previous.startDate,
             endDate: previous.endDate,
-            categoryIds: budgetCategoryIds
+            excluding: unbudgetedCategoryIds
         )
         guard let spent else { return nil }
         return previous.amountCents - spent
@@ -722,7 +725,16 @@ final class AppModel {
                     // one expense sign the same). The first delivery is skipped:
                     // the periods listener has just asked.
                     let signature = LedgerSignature.of(items.map(\.expense))
-                    if let previous = self.currentLedgerSignature, previous != signature {
+                    // Also when a write the server had not acknowledged now
+                    // is: the total is a SERVER sum, and asked on the pending
+                    // snapshot it could land before the write did and leave
+                    // the expense out — and the acknowledged snapshot signs
+                    // the same, so nothing asked again (2026-12-10 review,
+                    // IOS-23).
+                    let pending = items.contains(where: \.hasPendingWrites)
+                    let settled = self.currentHadPendingWrites && !pending
+                    self.currentHadPendingWrites = pending
+                    if let previous = self.currentLedgerSignature, previous != signature || settled {
                         self.loadMonthTotal()
                     }
                     self.currentLedgerSignature = signature
@@ -755,7 +767,19 @@ final class AppModel {
             viewedExpensesListener = firestore.listenExpenses(
                 householdId: householdId,
                 startDate: range.0,
-                endDate: range.1
+                endDate: range.1,
+                // Like the current period's: a failed read listens again
+                // rather than standing as "no expenses" (IOS-28).
+                onError: { [weak self] in
+                    guard let self else { return }
+                    self.viewedExpensesListener?.remove()
+                    self.viewedExpensesListener = nil
+                    self.viewedListenerRange = nil
+                    Task { [weak self] in
+                        try? await Task.sleep(for: .seconds(30))
+                        self?.refreshViewedListener()
+                    }
+                }
             ) { [weak self] items in
                 self?.viewedExpenses = items.sorted {
                     ($0.expense.date, $0.expense.createdAt ?? .distantPast)
@@ -776,6 +800,9 @@ final class AppModel {
     // MARK: Past period totals
 
     private var loadingPastTotals = false
+    /// A full refresh asked for while one was running. It used to be dropped,
+    /// so an edit made mid-run could leave a past total stale (IOS-23).
+    private var pastTotalsAskedAgain = false
     private var lastPastTotalsRefresh = Date.distantPast
 
     /// Fetches past-period spent totals via server-side SUM aggregations
@@ -783,7 +810,11 @@ final class AppModel {
     /// `refreshAll` re-runs every past period (they can still be edited);
     /// otherwise only never-fetched periods are queried.
     private func loadPastTotals(refreshAll: Bool = false) {
-        guard !loadingPastTotals, let householdId = attachedHouseholdId else { return }
+        guard let householdId = attachedHouseholdId else { return }
+        guard !loadingPastTotals else {
+            if refreshAll { pastTotalsAskedAgain = true }
+            return
+        }
         let targets = refreshAll
             ? pastPeriods
             : pastPeriods.filter { pastTotals[$0.startDate] == nil }
@@ -796,12 +827,16 @@ final class AppModel {
                     householdId: householdId,
                     startDate: period.startDate,
                     endDate: period.endDate,
-                    categoryIds: self.budgetCategoryIds
+                    excluding: self.unbudgetedCategoryIds
                 ) {
                     self.pastTotals[period.startDate] = total
                 }
             }
             self.loadingPastTotals = false
+            if self.pastTotalsAskedAgain {
+                self.pastTotalsAskedAgain = false
+                self.loadPastTotals(refreshAll: true)
+            }
         }
     }
 
@@ -820,7 +855,7 @@ final class AppModel {
         guard let householdId = attachedHouseholdId,
               let range = currentMonthRange
         else { return }
-        let categoryIds = budgetCategoryIds
+        let categoryIds = unbudgetedCategoryIds
         let monthKey = range.start.raw
         monthTotalRequest += 1
         let request = monthTotalRequest
@@ -829,7 +864,7 @@ final class AppModel {
                 householdId: householdId,
                 startDate: range.start.raw,
                 endDate: range.end.raw,
-                categoryIds: categoryIds
+                excluding: categoryIds
             )
             // Only the newest request answers: two in flight can finish out of
             // order, and the older one overwrote the newer figure.

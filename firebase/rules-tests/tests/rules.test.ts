@@ -1485,18 +1485,32 @@ describe("households/{id}/periodBudgets", () => {
     );
   });
 
-  it("a period nobody answered yet can be dropped", async () => {
+  it("a recent period nobody answered yet can be dropped; an old one cannot", async () => {
     // What the stretch below needs: the freshly materialized period being
     // swallowed goes away in the same batch. It carries no decision (that is
     // what confirmedAt records) and holds no expenses — those live in
     // `expenses`, bucketed by date, and get re-read against the new range.
+    const day = (offset: number) => {
+      const d = new Date();
+      d.setUTCDate(d.getUTCDate() + offset);
+      return d.toISOString().slice(0, 10);
+    };
     await seed(env, async (admin) => {
+      await setDoc(
+        doc(admin, "households", HOUSEHOLD, "periodBudgets", day(1)),
+        periodBudgetDoc({ startDate: day(1), endDate: day(14) }),
+      );
       await setDoc(
         doc(admin, "households", HOUSEHOLD, "periodBudgets", "2026-07-01"),
         periodBudgetDoc(),
       );
     });
     await assertSucceeds(
+      deleteDoc(doc(db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", day(1))),
+    );
+    // INF-12: an old one, deleted and created again with a later end date,
+    // would be laid over the periods after it.
+    await assertFails(
       deleteDoc(
         doc(db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", "2026-07-01"),
       ),
