@@ -95,6 +95,16 @@ enum BankChargeInbox {
     /// sweep deleted it (2026-12-01 review, IOS-2).
     static let reopenWindowDays = 3
 
+    /// Whether writing `newUsdCents` over an expense's `previousUsdCents` takes
+    /// its verification back. Only when there was one and the figure moves:
+    /// saving the verify sheet untouched reopened the charge while the expense
+    /// stayed verified, and a recurring rule for that merchant could then file
+    /// the purchase a second time (2026-12-10 review, IOS-21). The web has
+    /// always had this guard (`previous.usdCents !== usdCents`).
+    static func verificationTakenBack(previousUsdCents: Int?, newUsdCents: Int?) -> Bool {
+        previousUsdCents != nil && previousUsdCents != newUsdCents
+    }
+
     static func chargeToReopen(
         _ charges: [BankCharge], usdCents: Int, expenseDate: CalendarDate
     ) -> BankCharge? {

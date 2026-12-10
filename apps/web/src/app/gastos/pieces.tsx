@@ -92,6 +92,9 @@ export interface FormState {
   categoryId: string;
   note: string;
   date: string;
+  /** The date field holds text that is not a date: saving would use `date`,
+   * which is the last whole date, not what is on screen (WEB-21). */
+  dateInvalid?: boolean;
 }
 
 export function ExpenseFormFields({
@@ -162,7 +165,11 @@ export function ExpenseFormFields({
       <DateInput
         value={form.date}
         onChange={(value) => {
-          if (value !== "") setForm({ ...form, date: value });
+          if (value !== "") setForm({ ...form, date: value, dateInvalid: false });
+        }}
+        onValidityChange={(valid) => {
+          if (valid === !form.dateInvalid) return;
+          setForm({ ...form, dateInvalid: !valid });
         }}
         aria-label={tA11y("date")}
         className="rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"

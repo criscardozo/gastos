@@ -151,7 +151,16 @@ struct ServiceStatus: Equatable {
     var dueThisMonth: Bool
     /// How many times it falls due that month: 1 for most, 2 or 3 fortnightly.
     var dueCount: Int = 1
-    /// The expense that paid it this month, when there is one — the earliest.
+    /// How many of its charges count: at most `dueCount`, earliest first.
+    var landed: Int = 0
+    /// Due this month and still owed a charge — when the screen offers an
+    /// unmatched expense to link, not only when there is no charge at all
+    /// (2026-12-10 review, SVC-1).
+    var waiting: Bool = false
+    /// The charge the row reports and compares: the LATEST of the counted
+    /// ones, so a price that moves on the second fortnight shows that month
+    /// (SVC-2). A monthly bill's one charge, as before; when it is not due
+    /// this month, the earliest charge there is.
     var charge: Expense?
     /// Every expense that paid it this month, earliest first. One for a
     /// monthly bill; a fortnightly one is paid two or three times.
@@ -211,16 +220,19 @@ extension ServiceLogic {
         var out: [String: ServiceStatus] = [:]
         for service in services {
             let paid = charges[nameKey(service.name)] ?? []
-            let charge = paid.first
+            let dueCount = dueCountInMonth(service, year: year, month: month)
+            let counted = paid.prefix(dueCount)
+            let charge = counted.last ?? paid.first
             let expected = service.amountAudCents
             let difference: Int? = {
                 guard let charge, let expected else { return nil }
                 return charge.amountCents - expected
             }()
-            let dueCount = dueCountInMonth(service, year: year, month: month)
             out[service.id] = ServiceStatus(
                 dueThisMonth: dueCount > 0,
                 dueCount: dueCount,
+                landed: counted.count,
+                waiting: dueCount > 0 && counted.count < dueCount,
                 charge: charge,
                 charges: paid,
                 differenceCents: difference
@@ -292,7 +304,12 @@ extension ServiceLogic {
     ) -> [Expense] {
         let known = Set(services.map { nameKey($0.name) })
         return expenses
-            .filter { $0.categoryId == categoryId && !known.contains(nameKey($0.note)) }
+            // A blank note has nothing in it to link (SVC-3).
+            .filter {
+                $0.categoryId == categoryId
+                    && !nameKey($0.note).isEmpty
+                    && !known.contains(nameKey($0.note))
+            }
             .sorted {
                 $0.date == $1.date
                     ? ($0.id ?? "") < ($1.id ?? "")

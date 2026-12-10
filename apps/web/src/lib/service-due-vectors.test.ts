@@ -6,6 +6,7 @@ import {
   monthTotals,
   nextDueDate,
   serviceStatuses,
+  unmatchedServiceExpenses,
   type DueRule,
   type ServiceLike,
 } from "./services";
@@ -37,6 +38,38 @@ describe("service due dates (shared/service-due-vectors.json)", () => {
       const services = c.services as unknown as ServiceLike[];
       const statuses = serviceStatuses(services, c.expenses, c.year, c.month);
       expect([c.name, monthTotals(services, statuses)]).toEqual([c.name, c.expected]);
+    }
+  });
+
+  it("serviceStatuses runs every case", () => {
+    expect(vectors.statuses.cases.length).toBeGreaterThan(3);
+    for (const c of vectors.statuses.cases) {
+      const services = c.services as unknown as ServiceLike[];
+      const statuses = serviceStatuses(services, c.expenses, c.year, c.month);
+      const got = Object.fromEntries(
+        services.map((s) => {
+          const st = statuses.get(s.id)!;
+          return [
+            s.id,
+            {
+              dueCount: st.dueCount,
+              landed: st.landed,
+              waiting: st.waiting,
+              chargeId: st.charge?.id ?? null,
+              differenceCents: st.differenceCents,
+            },
+          ];
+        }),
+      );
+      expect([c.name, got]).toEqual([c.name, c.expected]);
+    }
+  });
+
+  it("unmatchedServiceExpenses runs every case", () => {
+    for (const c of vectors.unmatched.cases) {
+      const services = c.services as unknown as ServiceLike[];
+      const got = unmatchedServiceExpenses(services, c.expenses).map((e) => e.id);
+      expect([c.name, got]).toEqual([c.name, c.expected]);
     }
   });
 });

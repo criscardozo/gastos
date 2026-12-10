@@ -31,7 +31,7 @@
     }
   ],
   "neighbours": {
-    "_comment": "The ids a charge may already be filed under on the day before or after. The email dates a purchase by the email's timestamp, the notification by the moment the Shortcut ran; near midnight, or with a Shortcut that ran late, the two disagree by a day and build different ids, so one purchase came in twice (2026-12-01 review, INF-3). Before creating, each source looks for the same amount and card on the neighbouring days and treats a hit as already filed. Same cost as the id itself: two identical purchases with one card on consecutive days near midnight become one.",
+    "_comment": "The ids a charge may already be filed under on the day before or after. The email dates a purchase by the email's timestamp, the notification by the moment the Shortcut ran; near midnight, or with a Shortcut that ran late, the two disagree by a day and build different ids, so one purchase came in twice (2026-12-01 review, INF-3). Before creating, each source looks for the same amount and card on the neighbouring days and treats a hit as already filed. A neighbour only counts when the OTHER source filed it (see neighbourIsSamePurchase): two identical purchases on consecutive days reported the same way are two purchases.",
     "cases": [
       {
         "name": "an ordinary day",
@@ -72,6 +72,35 @@
           "bbva-2026-10-03-999-2024",
           "bbva-2026-10-05-999-2024"
         ]
+      }
+    ]
+  },
+  "neighbourIsSamePurchase": {
+    "_comment": "Whether a charge already filed under the day before or after is the purchase being filed now. Only when the OTHER source filed it: the email and the notification date one purchase differently near midnight, but one source never dates its own purchases a day apart. Before this, any neighbour counted, at any hour, so the same coffee bought on Monday and Tuesday with one card filed Monday only, and Tuesday's expense stayed unverified with nothing saying why (2026-12-10 review, INF-11). `filing` is the source doing the filing; `neighbourSource` is the neighbour's `source` field, null when absent (the ingestion writes none).",
+    "cases": [
+      {
+        "name": "the email finds the notification's: same purchase",
+        "filing": "email",
+        "neighbourSource": "notification",
+        "expected": true
+      },
+      {
+        "name": "the email finds another email's: a second purchase",
+        "filing": "email",
+        "neighbourSource": null,
+        "expected": false
+      },
+      {
+        "name": "the notification finds the email's: same purchase",
+        "filing": "notification",
+        "neighbourSource": null,
+        "expected": true
+      },
+      {
+        "name": "the notification finds another notification's: a second purchase",
+        "filing": "notification",
+        "neighbourSource": "notification",
+        "expected": false
       }
     ]
   }

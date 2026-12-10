@@ -50,7 +50,7 @@ var DEFAULT_LOOKBACK_DAYS = 7;
  * Script, the script could be any version: this says which one is running.
  * Change it with every edit to this file, parse.js, config.js or ping.js.
  */
-var INGEST_VERSION = "2026-12-02";
+var INGEST_VERSION = "2026-12-11";
 var SEEN_PROPERTY = "processedMessageIds";
 /** Enough ids to cover the lookback window many times over. */
 var SEEN_LIMIT = 400;
@@ -117,6 +117,9 @@ function runLocked() {
   var token = null;
   var imported = 0;
   var skipped = 0;
+  // Purchase notices past the 36-hour window, counted apart: dropped on
+  // purpose, but a person should be able to see that it happened.
+  var expired = 0;
   // Purchase notices that could not be read, and charges that could not be
   // written. Either makes the run fail at the end — see below.
   var unparsed = [];
@@ -127,19 +130,25 @@ function runLocked() {
       var message = messages[t][m];
       var id = message.getId();
       if (seen.indexOf(id) !== -1) continue;
-      // See isTooOldToFile in ping.js. Remembered, so it is not re-read.
-      if (isTooOldToFile(message.getDate(), new Date())) {
-        seen.push(id);
-        skipped++;
-        continue;
-      }
-
       var result = classifyBankNotification(message.getBody(), config.timeZone);
       if (result.status === "ignored") {
         // Not a purchase notice: remember it so it is not re-read every 15
         // minutes, and move on.
         seen.push(id);
         skipped++;
+        continue;
+      }
+      // See isTooOldToFile in ping.js. Remembered, so it is not re-read —
+      // and checked AFTER classifying, so what is dropped is counted as a
+      // purchase notice. Before, an unreadable one failed the run for 36
+      // hours and then went green by itself, counted as "ignored", with
+      // nobody having fixed anything (2026-12-10 review, INF-19).
+      if (isTooOldToFile(message.getDate(), new Date())) {
+        seen.push(id);
+        expired++;
+        if (result.status === "unparsed") {
+          console.warn("bank-ingest: purchase notice " + id + " expired unread");
+        }
         continue;
       }
       if (result.status === "unparsed") {
@@ -153,16 +162,24 @@ function runLocked() {
       if (token === null) token = getAccessToken(config);
       // The charge's own id, not the message's: the same purchase may already
       // be there from the BBVA app's notification. See bankChargeId.
-      // Already filed under the day before or after (the notification dated
-      // it by when the Shortcut ran)? Then it is this one: see
-      // neighbourChargeIds.
+      // Already filed under the day before or after by the NOTIFICATION
+      // (which dated it by when the Shortcut ran)? Then it is this one. Filed
+      // there by another email, it is a second purchase: see
+      // neighbourIsSamePurchase.
       var neighbours = neighbourChargeIds(charge.date, charge.usdCents, charge.cardLast4);
-      var written = chargeExists(config, token, neighbours[0]) ||
-        chargeExists(config, token, neighbours[1])
-        ? "exists"
-        : createCharge(
-            config, token, bankChargeId(charge.date, charge.usdCents, charge.cardLast4), charge,
-          );
+      var written = null;
+      for (var n = 0; n < neighbours.length && written === null; n++) {
+        var found = chargeLookup(config, token, neighbours[n]);
+        if (found.status === "error") written = found.detail;
+        else if (found.status === "present" && neighbourIsSamePurchase("email", found.source)) {
+          written = "exists";
+        }
+      }
+      if (written === null) {
+        written = createCharge(
+          config, token, bankChargeId(charge.date, charge.usdCents, charge.cardLast4), charge,
+        );
+      }
       if (written === "created" || written === "exists") {
         seen.push(id);
         if (written === "created") imported++;
@@ -177,7 +194,7 @@ function runLocked() {
   writeSeen(seen);
   console.log(
     "bank-ingest: " + imported + " imported, " + skipped + " ignored, " +
-      seen.length + " remembered",
+      expired + " purchase notice(s) past 36 h, " + seen.length + " remembered",
   );
 
   // A run that met a purchase it could not read, or a charge it could not
@@ -418,8 +435,17 @@ function writeSeen(ids) {
  * Create the charge document. Returns "created", "exists" (someone already
  * filed this message — nothing to do) or an error string to retry later.
  */
-/** Whether households/{id}/bankCharges/{chargeId} exists. One read. */
-function chargeExists(config, token, chargeId) {
+/**
+ * households/{id}/bankCharges/{chargeId}: {status: "present", source} with
+ * the doc's `source` (null when absent), {status: "absent"}, or
+ * {status: "error", detail} for anything else. One read.
+ *
+ * Only a 404 is "absent". This used to read every non-200 that way, so a
+ * passing 429 or 503 on the neighbour filed the purchase a second time under
+ * its own day — the duplicate the neighbour check exists to stop (2026-12-10
+ * review, INF-18). An error leaves the message unseen, for the next run.
+ */
+function chargeLookup(config, token, chargeId) {
   var url =
     "https://firestore.googleapis.com/v1/projects/" +
     encodeURIComponent(config.projectId) +
@@ -427,12 +453,17 @@ function chargeExists(config, token, chargeId) {
     encodeURIComponent(config.householdId) +
     "/bankCharges/" +
     encodeURIComponent(chargeId) +
-    "?mask.fieldPaths=usdCents";
+    "?mask.fieldPaths=source";
   var response = UrlFetchApp.fetch(url, {
     headers: { Authorization: "Bearer " + token },
     muteHttpExceptions: true,
   });
-  return response.getResponseCode() === 200;
+  var code = response.getResponseCode();
+  if (code === 404) return { status: "absent" };
+  if (code !== 200) return { status: "error", detail: "lookup HTTP " + code };
+  var fields = JSON.parse(response.getContentText()).fields || {};
+  var source = fields.source && fields.source.stringValue ? fields.source.stringValue : null;
+  return { status: "present", source: source };
 }
 
 function createCharge(config, token, chargeId, charge) {

@@ -294,11 +294,24 @@ extension ServiceLogicTests {
             let name: String; let year: Int; let month: Int
             let services: [Svc]; let expenses: [Exp]; let expected: Totals
         }
+        struct StatusOut: Decodable, Equatable {
+            let dueCount: Int; let landed: Int; let waiting: Bool
+            let chargeId: String?; let differenceCents: Int?
+        }
+        struct StatusCase: Decodable {
+            let name: String; let year: Int; let month: Int
+            let services: [Svc]; let expenses: [Exp]; let expected: [String: StatusOut]
+        }
+        struct UnmatchedCase: Decodable {
+            let name: String; let services: [Svc]; let expenses: [Exp]; let expected: [String]
+        }
         struct Group<T: Decodable>: Decodable { let cases: [T] }
         struct Vectors: Decodable {
             let nextDueDate: Group<NextCase>
             let dueCountInMonth: Group<CountCase>
             let monthTotals: Group<TotalsCase>
+            let statuses: Group<StatusCase>
+            let unmatched: Group<UnmatchedCase>
         }
 
         let url = try XCTUnwrap(
@@ -323,19 +336,46 @@ extension ServiceLogicTests {
             XCTAssertEqual(ServiceLogic.dueCountInMonth(doc(c.rule), year: c.year, month: c.month), c.expected, c.name)
         }
 
-        XCTAssertGreaterThan(vectors.monthTotals.cases.count, 1)
-        for c in vectors.monthTotals.cases {
-            let services = c.services.map {
+        func svcs(_ list: [Svc]) -> [ServiceDoc] {
+            list.map {
                 ServiceDoc(docId: $0.id, name: $0.name, amountAudCents: $0.amountAudCents,
                            amountUsdCents: $0.amountUsdCents, interval: $0.interval,
                            dueDay: $0.dueDay ?? 1, anchorMonth: $0.anchorMonth,
                            anchorDate: $0.anchorDate, paidWith: .debit, createdBy: "u1")
             }
-            let expenses = c.expenses.map {
+        }
+        func exps(_ list: [Exp]) -> [Expense] {
+            list.map {
                 Expense(id: $0.id, amountCents: $0.amountCents, categoryId: $0.categoryId,
                         note: $0.note, date: $0.date, createdBy: "u1",
                         usdCents: $0.usdCents, verified: $0.usdCents != nil)
             }
+        }
+
+        XCTAssertGreaterThan(vectors.statuses.cases.count, 3)
+        for c in vectors.statuses.cases {
+            let statuses = ServiceLogic.statuses(
+                services: svcs(c.services), expenses: exps(c.expenses), year: c.year, month: c.month
+            )
+            for (id, want) in c.expected {
+                let st = try XCTUnwrap(statuses[id], c.name)
+                XCTAssertEqual(
+                    StatusOut(dueCount: st.dueCount, landed: st.landed, waiting: st.waiting,
+                              chargeId: st.charge?.id, differenceCents: st.differenceCents),
+                    want, c.name
+                )
+            }
+        }
+
+        for c in vectors.unmatched.cases {
+            let got = ServiceLogic.unmatchedExpenses(services: svcs(c.services), expenses: exps(c.expenses))
+            XCTAssertEqual(got.compactMap(\.id), c.expected, c.name)
+        }
+
+        XCTAssertGreaterThan(vectors.monthTotals.cases.count, 1)
+        for c in vectors.monthTotals.cases {
+            let services = svcs(c.services)
+            let expenses = exps(c.expenses)
             let statuses = ServiceLogic.statuses(services: services, expenses: expenses, year: c.year, month: c.month)
             let t = ServiceLogic.monthTotals(services: services, statuses: statuses)
             XCTAssertEqual(

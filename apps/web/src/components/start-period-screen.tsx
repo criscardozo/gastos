@@ -368,7 +368,7 @@ export function StartPeriodScreen({
               <span
                 className="tnum text-[12.5px] font-semibold"
                 style={{
-                  color: carried >= 0 ? "var(--good-text)" : "var(--over)",
+                  color: carried >= 0 ? "var(--good-text)" : "var(--over-text)",
                 }}
               >
                 {formatCents(Math.abs(carried), household.currency, locale)}

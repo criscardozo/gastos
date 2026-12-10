@@ -968,15 +968,17 @@ final class FirestoreService {
             .collection("bankCharges")
         let document = charges.document(chargeId)
         // The same purchase may already be in under the day before or after,
-        // filed by the email: see BankNotification.neighbourChargeIds. All
-        // three reads at once, so the 4-second bound is paid once, not three
-        // times, inside the time Shortcuts gives the action.
+        // filed by the EMAIL: see BankNotification.neighbourChargeIds. One
+        // this app filed there is a second purchase, not this one
+        // (neighbourIsSamePurchase). All three reads at once, so the 4-second
+        // bound is paid once, not three times, inside the time Shortcuts gives
+        // the action.
         let ids = BankNotification.neighbourChargeIds(
             date: date, usdCents: charge.usdCents, cardLast4: charge.cardLast4
         )
         async let here = Self.existsOnServer(document)
-        async let before = ids.count == 2 ? Self.existsOnServer(charges.document(ids[0])) : false
-        async let after = ids.count == 2 ? Self.existsOnServer(charges.document(ids[1])) : false
+        async let before = ids.count == 2 ? Self.sameNeighbourOnServer(charges.document(ids[0])) : false
+        async let after = ids.count == 2 ? Self.sameNeighbourOnServer(charges.document(ids[1])) : false
         let (isHere, isBefore, isAfter) = await (here, before, after)
         let found = isHere || isBefore || isAfter
         if found { return .alreadyThere }
@@ -1020,6 +1022,32 @@ final class FirestoreService {
     /// follows goes ahead anyway — the rules settle a duplicate. A race, not a
     /// cancellation: the SDK's read does not stop when its task is cancelled.
     @MainActor
+    /// Whether a neighbouring day's charge is THIS purchase: it exists and the
+    /// email filed it. Unanswered in time reads as "not", like existsOnServer.
+    private static func sameNeighbourOnServer(_ document: DocumentReference) async -> Bool {
+        let checked = Settled()
+        return await withCheckedContinuation { continuation in
+            document.getDocument(source: .server) { snapshot, _ in
+                MainActor.assumeIsolated {
+                    guard checked.claim() else { return }
+                    guard let snapshot, snapshot.exists else {
+                        continuation.resume(returning: false)
+                        return
+                    }
+                    continuation.resume(returning: BankNotification.neighbourIsSamePurchase(
+                        filing: .notification,
+                        neighbourSource: snapshot.get("source") as? String
+                    ))
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                guard checked.claim() else { return }
+                continuation.resume(returning: false)
+            }
+        }
+    }
+
     private static func existsOnServer(_ document: DocumentReference) async -> Bool {
         let checked = Settled()
         return await withCheckedContinuation { continuation in

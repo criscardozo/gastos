@@ -131,6 +131,33 @@ final class BankNotificationTests: XCTestCase {
         }
     }
 
+    /// INF-11: a neighbour is the same purchase only when the other source
+    /// filed it. The same group the Gmail ingestion runs.
+    func testNeighbourSourceMatchesTheSharedVectors() throws {
+        struct Vectors: Decodable {
+            struct Case: Decodable {
+                let name: String
+                let filing: BankNotification.FilingSource
+                let neighbourSource: String?
+                let expected: Bool
+            }
+            struct Group: Decodable { let cases: [Case] }
+            let neighbourIsSamePurchase: Group
+        }
+        let url = try XCTUnwrap(
+            Bundle(for: BankNotificationTests.self)
+                .url(forResource: "bank-charge-id-vectors", withExtension: "json")
+        )
+        let vectors = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
+        XCTAssertGreaterThan(vectors.neighbourIsSamePurchase.cases.count, 3)
+        for c in vectors.neighbourIsSamePurchase.cases {
+            XCTAssertEqual(
+                BankNotification.neighbourIsSamePurchase(filing: c.filing, neighbourSource: c.neighbourSource),
+                c.expected, c.name
+            )
+        }
+    }
+
     /// The Gmail ingestion's moneyToCents runs the same file: both file the
     /// same bank's charges under the same id, so they must read the same figure.
     func testUsdAmountsMatchTheSharedVectors() throws {

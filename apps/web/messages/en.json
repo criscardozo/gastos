@@ -248,7 +248,8 @@
     "verifyOpen": "Check against the statement",
     "verifyPending": "{count, plural, one {1 charge still unchecked} other {# charges still unchecked}}",
     "statementsFailedBody": "We couldn't read the card statements, so we don't know whether one is already open. Reload the page to try again.",
-    "chargesFailed": "We couldn't read this statement's charges. Reload the page to try again."
+    "chargesFailed": "We couldn't read this statement's charges. Reload the page to try again.",
+    "closingBeforeStart": "The closing date cannot be before {date}, when this statement starts."
   },
   "cardsInbox": {
     "title": "Bank charges",
@@ -626,6 +627,8 @@
     "nextPeriod": "Next period",
     "date": "Date",
     "period": "Period",
-    "amount": "Amount"
+    "amount": "Amount",
+    "openCalendar": "Open calendar",
+    "dateInvalid": "That date does not read: type it as DD/MM/YYYY."
   }
 }

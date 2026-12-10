@@ -215,7 +215,21 @@ export interface ServiceStatus {
   dueThisMonth: boolean;
   /** How many times it falls due that month: 1 for most, 2 or 3 fortnightly. */
   dueCount: number;
-  /** The expense that paid it this month, when there is one — the earliest. */
+  /** How many of its charges count: at most `dueCount`, earliest first. */
+  landed: number;
+  /**
+   * Due this month and still owed a charge. This, not "no charge at all", is
+   * when the screen offers an unmatched expense to link: a fortnightly bill
+   * with one payment in was "1 de 2" for good, its second payment filed under
+   * the bill's own wording and offered nowhere (2026-12-10 review, SVC-1).
+   */
+  waiting: boolean;
+  /**
+   * The charge the row reports and compares: the LATEST of the counted ones,
+   * so a price that moves on the second fortnight shows up that month
+   * (SVC-2). For a monthly bill that is its one charge, the earliest, as
+   * before. When it is not due this month, the earliest charge there is.
+   */
   charge: ChargeLike | null;
   /**
    * Every expense that paid it this month, earliest first. One for a monthly
@@ -269,12 +283,15 @@ export function serviceStatuses(
   const out = new Map<string, ServiceStatus>();
   for (const service of services) {
     const paid = charges.get(nameKey(service.name)) ?? [];
-    const charge = paid[0] ?? null;
     const expected = service.amountAudCents ?? null;
     const dueCount = dueCountInMonth(service, year, month);
+    const counted = paid.slice(0, dueCount);
+    const charge = counted[counted.length - 1] ?? paid[0] ?? null;
     out.set(service.id, {
       dueThisMonth: dueCount > 0,
       dueCount,
+      landed: counted.length,
+      waiting: dueCount > 0 && counted.length < dueCount,
       charge,
       charges: paid,
       differenceCents:
@@ -380,7 +397,10 @@ export function unmatchedServiceExpenses<T extends ChargeLike>(
   return expenses
     .filter(
       (e) =>
-        e.categoryId === SERVICES_CATEGORY_ID && !known.has(nameKey(e.note)),
+        e.categoryId === SERVICES_CATEGORY_ID &&
+        // A blank note has nothing in it to link (SVC-3).
+        nameKey(e.note) !== "" &&
+        !known.has(nameKey(e.note)),
     )
     .sort((a, b) =>
       a.date === b.date ? a.id.localeCompare(b.id) : b.date.localeCompare(a.date),

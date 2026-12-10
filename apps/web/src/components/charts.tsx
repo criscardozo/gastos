@@ -448,7 +448,7 @@ export function PaceChart({
       </div>
       <span
         className="text-[11.5px] font-semibold"
-        style={{ color: ahead ? "var(--over)" : "var(--good-text)" }}
+        style={{ color: ahead ? "var(--over-text)" : "var(--good-text)" }}
       >
         {ahead ? overLabel : underLabel}
       </span>

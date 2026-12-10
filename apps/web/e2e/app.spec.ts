@@ -1960,6 +1960,17 @@ test("services and card statements keep their own books", async ({ page }) => {
   await page.getByLabel("Frecuencia").selectOption("fortnightly");
   await expect(page.getByLabel("Día de vencimiento")).toBeHidden();
   await expect(page.getByLabel("Vence el")).toBeVisible();
+  // A date half typed is not saved as the one it replaced (WEB-21): Guardar
+  // stays off and the field says why, also after leaving it.
+  const anchorField = page.getByLabel("Vence el");
+  const anchorBefore = await anchorField.inputValue();
+  await anchorField.fill("18/12/26");
+  await anchorField.blur();
+  await expect(anchorField).toHaveValue("18/12/26");
+  await expect(page.getByText("Esa fecha no se entiende")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guardar" })).toBeDisabled();
+  await anchorField.fill(anchorBefore);
+  await expect(page.getByRole("button", { name: "Guardar" })).toBeEnabled();
   await page.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByText(/Cada 2 semanas/).first()).toBeVisible();
   await expect(page.getByText(/^0 de [23] cobros del mes$/)).toBeVisible();

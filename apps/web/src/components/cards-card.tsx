@@ -183,7 +183,7 @@ export function CardsCard({ household }: { household: Household }) {
               </span>
             </button>
             {last4 !== "" && !valid && (
-              <span className="text-[11.5px] font-semibold" style={{ color: "var(--over)" }}>
+              <span className="text-[11.5px] font-semibold" style={{ color: "var(--over-text)" }}>
                 {household.cards[last4] !== undefined
                   ? t("duplicate")
                   : t("fourDigits")}

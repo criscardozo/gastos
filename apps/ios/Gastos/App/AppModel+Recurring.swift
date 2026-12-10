@@ -108,7 +108,14 @@ extension AppModel {
     /// from the background did not help either — only killing the app and
     /// opening it again did. See `recurringTrigger`, which is what the view
     /// actually watches; this stays as the half that says "the data is here".
-    var recurringInputsReady: Bool { recurringRulesLoaded && bankChargesLoaded }
+    ///
+    /// The current period's expenses are the third input: auto-match needs
+    /// them, and it has to have run before a rule may file anything. With no
+    /// current period there is no such listener to wait for.
+    var recurringInputsReady: Bool {
+        recurringRulesLoaded && bankChargesLoaded
+            && (currentExpensesLoaded || currentPeriod == nil)
+    }
 
     /// What the view keys on, so the rules run again when a charge arrives.
     ///
@@ -145,6 +152,10 @@ extension AppModel {
     /// makes, held to the same shared vectors — and this only carries it out.
     func runRecurringRulesIfNeeded() async {
         guard recurringInputsReady, phase == .ready else { return }
+        // Match first, as BankAlerts.refresh does in the background: a charge
+        // that is the USD of an expense already here is not a purchase for a
+        // rule to file. Marks `autoMatchedChargeIds`, which the plan skips.
+        autoMatchIfConfident()
         // A rule filing into an archived category would be refused by the
         // rules on every arrival; it files nothing until the category is back.
         let categories = household?.categories ?? [:]

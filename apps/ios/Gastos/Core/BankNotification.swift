@@ -109,4 +109,19 @@ enum BankNotification {
             chargeId(date: PeriodLogic.addDays(day, $0).raw, usdCents: usdCents, cardLast4: cardLast4)
         }
     }
+
+    /// Who files a charge: the Gmail ingestion, or this app from the BBVA
+    /// notification (which stamps `source: "notification"`).
+    enum FilingSource: String, Decodable { case email, notification }
+
+    /// Whether a charge already filed under a neighbouring day is the purchase
+    /// being filed now: only when the OTHER source filed it. One source never
+    /// dates its own purchases a day apart, so the same coffee on Monday and
+    /// Tuesday is two purchases; before this, any neighbour counted and
+    /// Tuesday's never went in (2026-12-10 review, INF-11). The
+    /// "neighbourIsSamePurchase" group in shared/bank-charge-id-vectors.json,
+    /// run by the Gmail ingestion too.
+    static func neighbourIsSamePurchase(filing: FilingSource, neighbourSource: String?) -> Bool {
+        (neighbourSource == "notification") != (filing == .notification)
+    }
 }

@@ -52,6 +52,12 @@ final class AppModel {
     private(set) var recurringRulesLoaded = false
     /// False until the charges listener has answered once. Same reason.
     private(set) var bankChargesLoaded = false
+    /// False until the current period's expenses have answered once. The rules
+    /// wait for it too: run before the expenses are in, a rule filed a charge
+    /// whose Wallet expense was already there, and auto-match — which needs
+    /// that expense — found nothing left to match. One purchase, counted twice
+    /// (2026-12-10 review, IOS-24).
+    private(set) var currentExpensesLoaded = false
     /// Up when the rules have something to report or to ask. Offered once per
     /// launch: postponing loses nothing, because what is left stays pending and
     /// keeps showing in Historial.
@@ -516,6 +522,7 @@ final class AppModel {
         recurringRules = []
         recurringRulesLoaded = false
         bankChargesLoaded = false
+        currentExpensesLoaded = false
         sweptChargeIds = []
         autoMatchedChargeIds = []
         currentListenerRange = nil
@@ -590,13 +597,22 @@ final class AppModel {
         }
         periodsListener = firestore.listenPeriodBudgets(householdId: id) { [weak self] periods, fromCache in
             guard let self else { return }
-            let hadPeriods = !self.periods.isEmpty
+            // Read before the list changes: which period was on screen, by its
+            // start date, and whether it was the current one. See
+            // PeriodSelection for why an index alone is not enough.
+            let viewedStart = self.periods.isEmpty || self.viewedPeriodIndex == nil
+                ? nil
+                : self.viewedPeriod?.startDate
+            let wasViewingCurrent = self.isViewingCurrentPeriod
             if self.observedDay.isEmpty { self.observedDay = self.today.raw }
             self.periods = periods
             self.periodsFromCache = fromCache
-            if self.viewedPeriodIndex == nil || !hadPeriods {
-                self.viewedPeriodIndex = self.currentPeriodIndex
-            }
+            self.viewedPeriodIndex = PeriodSelection.reselect(
+                viewedStartDate: viewedStart,
+                wasViewingCurrent: wasViewingCurrent,
+                startDates: periods.map(\.startDate),
+                currentIndex: self.currentPeriodIndex
+            )
             self.materializeIfNeeded()
             self.refreshExpenseListeners()
             self.checkNewPeriodPrompt()
@@ -689,6 +705,7 @@ final class AppModel {
                     onError: { [weak self] in self?.currentExpensesListenerFailed() }
                 ) { [weak self] items in
                     guard let self else { return }
+                    self.currentExpensesLoaded = true
                     self.currentExpenses = items.sorted {
                         ($0.expense.date, $0.expense.createdAt ?? .distantPast)
                             > ($1.expense.date, $1.expense.createdAt ?? .distantPast)
@@ -1190,7 +1207,7 @@ final class AppModel {
         dropEstimate: Bool = false
     ) {
         guard let householdId = attachedHouseholdId else { return }
-        if clearVerification { reopenChargeBehind(expenseId: id) }
+        if clearVerification { reopenChargeBehind(expenseId: id, newUsdCents: nil) }
         firestore.updateExpense(
             householdId: householdId,
             expenseId: id,
@@ -1211,7 +1228,8 @@ final class AppModel {
         guard let householdId = attachedHouseholdId else { return }
         // Cleared, or changed to another figure: either way the charge that
         // verified it no longer does, so it goes back to the pending list.
-        reopenChargeBehind(expenseId: id)
+        // Saved unchanged, it still does, and it stays where it is.
+        reopenChargeBehind(expenseId: id, newUsdCents: usdCents)
         firestore.setExpenseVerification(
             householdId: householdId,
             expenseId: id,
@@ -1222,10 +1240,13 @@ final class AppModel {
     /// The bank charge that verified this expense, back to pending — read
     /// BEFORE the expense loses its USD, which is the only link between them.
     /// See BankChargeInbox.chargeToReopen.
-    private func reopenChargeBehind(expenseId: String) {
+    private func reopenChargeBehind(expenseId: String, newUsdCents: Int?) {
         guard let householdId = attachedHouseholdId,
               let expense = (currentExpenses + viewedExpenses)
                   .map(\.expense).first(where: { $0.id == expenseId }),
+              BankChargeInbox.verificationTakenBack(
+                  previousUsdCents: expense.usdCents, newUsdCents: newUsdCents
+              ),
               let usd = expense.usdCents,
               let date = CalendarDate(expense.date),
               let charge = BankChargeInbox.chargeToReopen(bankCharges, usdCents: usd, expenseDate: date)

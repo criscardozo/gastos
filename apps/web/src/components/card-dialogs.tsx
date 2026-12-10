@@ -207,7 +207,9 @@ export function CardChargeDialog({
   );
 
   const usdCents = parseAmountToCents(amount, locale);
-  const valid = usdCents !== null && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  // The date field holds text that is not a date (WEB-21): see DateInput.
+  const [dateTyping, setDateTyping] = useState(false);
+  const valid = usdCents !== null && /^\d{4}-\d{2}-\d{2}$/.test(date) && !dateTyping;
 
   return (
     <div
@@ -285,6 +287,7 @@ export function CardChargeDialog({
             <DateInput
               value={date}
               onChange={(value) => setDate(value)}
+              onValidityChange={(ok) => setDateTyping(!ok)}
               className={FIELD}
             />
           </label>
@@ -346,7 +349,7 @@ export function CardChargeDialog({
               type="button"
               onClick={onDelete}
               className="rounded-full border border-line px-4 py-3 text-sm font-semibold"
-              style={{ color: "var(--over)" }}
+              style={{ color: "var(--over-text)" }}
             >
               {tCommon("delete")}
             </button>
@@ -403,7 +406,16 @@ export function StatementDatesDialog({
   // The bill cannot be payable before it closes — the rules refuse it too.
   const ordered = dueDate > closingDate;
   const startsBefore = proposal.startDate <= closingDate;
-  const valid = ordered && startsBefore && closingDate !== "" && dueDate !== "";
+  // Either date field holding text that is not a date (WEB-21).
+  const [closingTyping, setClosingTyping] = useState(false);
+  const [dueTyping, setDueTyping] = useState(false);
+  const valid =
+    ordered &&
+    startsBefore &&
+    closingDate !== "" &&
+    dueDate !== "" &&
+    !closingTyping &&
+    !dueTyping;
 
   // Confirm only when something is being closed. Opening the FIRST statement
   // runs through this same dialog and closes nothing, so asking "are you sure"
@@ -461,6 +473,7 @@ export function StatementDatesDialog({
           <DateInput
             value={closingDate}
             onChange={(value) => editDate(setClosingDate)(value)}
+            onValidityChange={(ok) => setClosingTyping(!ok)}
             className={FIELD}
           />
           <span className="text-[11.5px] text-ink-3">{t("closingDateHelp")}</span>
@@ -471,14 +484,22 @@ export function StatementDatesDialog({
           <DateInput
             value={dueDate}
             onChange={(value) => editDate(setDueDate)(value)}
+            onValidityChange={(ok) => setDueTyping(!ok)}
             className={FIELD}
           />
           <span className="text-[11.5px] text-ink-3">{t("dueDateHelp")}</span>
         </label>
 
         {!ordered && (
-          <p className="text-[11.5px] font-semibold" style={{ color: "var(--over)" }}>
+          <p className="text-[11.5px] font-semibold" style={{ color: "var(--over-text)" }}>
             {t("dueAfterClosing")}
+          </p>
+        )}
+        {/* The other reason Guardar can be off, which used to say nothing
+            (W-UI-29). */}
+        {!startsBefore && (
+          <p className="text-[11.5px] font-semibold" style={{ color: "var(--over-text)" }}>
+            {t("closingBeforeStart", { date: formatLongDate(proposal.startDate, locale) })}
           </p>
         )}
 

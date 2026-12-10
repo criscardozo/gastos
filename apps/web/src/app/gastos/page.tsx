@@ -386,7 +386,13 @@ export default function ExpensesPage() {
     }
     const fb = getFirebaseClient();
     const money = buildAmountFields(effectiveAddForm.amount, locale);
-    if (fb === null || money === null || effectiveAddForm.date === "") return;
+    if (
+      fb === null ||
+      money === null ||
+      effectiveAddForm.date === "" ||
+      effectiveAddForm.dateInvalid === true
+    )
+      return;
     write(
       addExpense(fb.db, household.id, user.uid, {
         ...money,
@@ -413,7 +419,7 @@ export default function ExpensesPage() {
     const fb = getFirebaseClient();
     if (fb === null || editingId === null || editForm === null) return;
     const money = buildAmountFields(editForm.amount, locale);
-    if (money === null || editForm.date === "") return;
+    if (money === null || editForm.date === "" || editForm.dateInvalid === true) return;
     const input: ExpenseInput = {
       ...money,
       categoryId: editForm.categoryId,
@@ -561,7 +567,8 @@ export default function ExpensesPage() {
           submitEdit={submitEdit}
           canSave={
             buildAmountFields(editForm.amount, locale) !== null &&
-            editForm.date !== ""
+            editForm.date !== "" &&
+            editForm.dateInvalid !== true
           }
           cancelEdit={() => {
             setEditingId(null);
@@ -1009,7 +1016,10 @@ export default function ExpensesPage() {
           <button
             type="button"
             onClick={submitAdd}
-            disabled={parseAmountToCents(effectiveAddForm.amount, locale) === null}
+            disabled={
+              parseAmountToCents(effectiveAddForm.amount, locale) === null ||
+              effectiveAddForm.dateInvalid === true
+            }
             className="rounded-full bg-accent-fill px-4 py-[7px] text-[13px] font-bold text-white primary-disabled"
           >
             {t("save")}

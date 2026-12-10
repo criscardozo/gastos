@@ -320,13 +320,6 @@ export default function ServicesPage() {
           const days = today !== null ? daysUntilDue(service, today) : null;
           const status = statuses.get(service.id);
           const charged = status?.charge ?? null;
-          // A fortnightly bill is paid two or three times a month: the row
-          // says how many of them have landed and dates the latest, where a
-          // monthly one has the single charge to show.
-          const landed = status
-            ? status.charges.slice(0, status.dueCount)
-            : [];
-          const latest = landed[landed.length - 1] ?? charged;
           // Only a difference worth a person's attention. Zero means the bill
           // came in exactly as expected, which needs no words.
           const off = status?.differenceCents ?? 0;
@@ -390,7 +383,7 @@ export default function ServicesPage() {
                     <span className="text-[11.5px] font-semibold text-ink-3">
                       {t("notThisMonth")}
                     </span>
-                  ) : charged !== null && latest !== null ? (
+                  ) : charged !== null ? (
                     <>
                       <Icon
                         name="check_circle"
@@ -400,14 +393,14 @@ export default function ServicesPage() {
                       <span className="text-[11.5px] font-semibold text-good-text">
                         {t("chargedOn", {
                           date: formatShortDateInYear(
-                            latest.date,
-                            today ?? latest.date,
+                            charged.date,
+                            today ?? charged.date,
                             locale,
                           ),
                         })}
                         {status.dueCount > 1 &&
                           ` · ${t("chargedOfDue", {
-                            charged: landed.length,
+                            charged: status.landed,
                             due: status.dueCount,
                           })}`}
                       </span>
@@ -433,7 +426,10 @@ export default function ServicesPage() {
                       waiting turns that into one press: it renames the
                       expense's note to the service's name, which IS the
                       link. */}
-                  {charged === null && unmatched.length > 0 && (
+                  {/* Offered while a charge is still owed, not only when there is
+                      none: a fortnightly bill's second payment can come in
+                      under the bill's own wording too (SVC-1). */}
+                  {status.waiting && unmatched.length > 0 && (
                     <div className="mt-1.5 flex w-full flex-col gap-1.5 border-t border-soft pt-2">
                       <span className="text-[11px] font-bold uppercase tracking-wide text-ink-3">
                         {t("linkTitle")}

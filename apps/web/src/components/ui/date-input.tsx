@@ -10,6 +10,12 @@
 //
 // Same contract as the native one, so call sites only swap the tag: `value`
 // and `onChange` speak "YYYY-MM-DD", or "" when cleared.
+//
+// One addition, `onValidityChange`, for a form that saves: it hears false while
+// the text is not a whole, allowed date. Without it a half-typed date was
+// invisible to the form — blur put the old date back on screen, Guardar saved
+// that old date, and a fortnightly service went in anchored on today instead
+// of the day typed (2026-12-10 review, WEB-21).
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -24,6 +30,7 @@ export function DateInput({
   max,
   className = "",
   "aria-label": ariaLabel,
+  onValidityChange,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -31,6 +38,8 @@ export function DateInput({
   max?: string;
   className?: string;
   "aria-label"?: string;
+  /** False while the text is not a whole, allowed date. See the header. */
+  onValidityChange?: (valid: boolean) => void;
 }) {
   const t = useTranslations("a11y");
   const picker = useRef<HTMLInputElement | null>(null);
@@ -46,16 +55,34 @@ export function DateInput({
   // ("30/12/2026" with a 1 slipped in read "31/01/2202"), a one-digit day
   // could not be typed, and backspace over a slash did nothing. The tidy
   // DD/MM/YYYY comes back on blur.
+  const parsed = (typed: string) => {
+    const iso = parseDayMonthYear(typed);
+    return iso !== null && inRange(iso) ? iso : null;
+  };
+  // Empty counts as valid here: whether a date is required is the form's call.
+  const invalid = draft !== null && draft.trim() !== "" && parsed(draft) === null;
+
   const type = (typed: string) => {
     setDraft(typed);
     if (typed.trim() === "") {
       onChange("");
+      onValidityChange?.(true);
       return;
     }
     // Only a whole, real, allowed day reaches the caller: half a date would
     // otherwise move a range or a form under the person still typing it.
-    const iso = parseDayMonthYear(typed);
-    if (iso !== null && inRange(iso)) onChange(iso);
+    const iso = parsed(typed);
+    if (iso !== null) onChange(iso);
+    onValidityChange?.(iso !== null);
+  };
+
+  // A valid date is shown tidy on leaving the field. An invalid one goes back
+  // to the stored date — except in a form that saves (one that listens with
+  // `onValidityChange`), where it STAYS, in the error colour: put back, it
+  // looked accepted, and the next click saved the stored date instead. A
+  // filter has no such click, and reverting it is the friendlier answer.
+  const settle = () => {
+    if (!invalid || onValidityChange === undefined) setDraft(null);
   };
 
   const openPicker = () => {
@@ -78,21 +105,23 @@ export function DateInput({
         autoComplete="off"
         placeholder={t("datePlaceholder")}
         aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
         value={draft ?? formatDayMonthYear(value)}
         onChange={(event) => type(event.target.value)}
-        // A half-typed or impossible date goes back to the stored one rather
-        // than staying on screen looking accepted; a valid one is shown tidy.
-        onBlur={() => setDraft(null)}
+        onBlur={settle}
         onKeyDown={(event) => {
-          if (event.key === "Enter") setDraft(null);
+          if (event.key === "Enter") settle();
         }}
-        className="tnum w-[10.5ch] min-w-0 flex-1 border-none bg-transparent p-0 text-inherit outline-none placeholder:text-ink-3"
+        className={`tnum w-[10.5ch] min-w-0 flex-1 border-none bg-transparent p-0 outline-none placeholder:text-ink-3 ${
+          invalid ? "text-over-text" : "text-inherit"
+        }`}
       />
+      {/* Reachable from the keyboard: typing works, but the calendar was a
+          mouse-only control (2026-12-10 review, W-UI-30). */}
       <button
         type="button"
         onClick={openPicker}
-        tabIndex={-1}
-        aria-hidden="true"
+        aria-label={t("openCalendar")}
         className="flex-none cursor-pointer text-ink-3 hover:text-ink"
       >
         <Icon name="calendar_today" size={16} />
@@ -110,6 +139,7 @@ export function DateInput({
         onChange={(event) => {
           setDraft(null);
           onChange(event.target.value);
+          onValidityChange?.(true);
         }}
         className="pointer-events-none absolute bottom-0 right-0 h-0 w-0 opacity-0"
       />

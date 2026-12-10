@@ -706,8 +706,8 @@ export default function SettingsPage() {
         }}
         className="flex items-center gap-2.5 rounded-[18px] border border-line bg-surface px-[18px] py-3.5 text-left"
       >
-        <Icon name="logout" size={18} style={{ color: "var(--over)" }} />
-        <span className="text-sm font-semibold" style={{ color: "var(--over)" }}>
+        <Icon name="logout" size={18} style={{ color: "var(--over-text)" }} />
+        <span className="text-sm font-semibold" style={{ color: "var(--over-text)" }}>
           {tAuth("signOut")}
         </span>
       </button>

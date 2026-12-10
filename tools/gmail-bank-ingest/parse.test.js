@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   bankChargeId,
   neighbourChargeIds,
+  neighbourIsSamePurchase,
   bankEmailText,
   classifyBankNotification,
   householdDate,
@@ -237,6 +238,23 @@ describe("neighbourChargeIds (shared/bank-charge-id-vectors.json)", () => {
     const wrong = vectors.neighbours.cases
       .map((c) => [c.name, neighbourChargeIds(c.date, c.usdCents, c.cardLast4), c.expected])
       .filter(([, got, expected]) => JSON.stringify(got) !== JSON.stringify(expected));
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe("neighbourIsSamePurchase (shared/bank-charge-id-vectors.json)", () => {
+  const vectors = JSON.parse(
+    readFileSync(
+      fileURLToPath(new URL("../../shared/bank-charge-id-vectors.json", import.meta.url)),
+      "utf-8",
+    ),
+  );
+
+  it("runs every case, and there are cases to run", () => {
+    expect(vectors.neighbourIsSamePurchase.cases.length).toBeGreaterThan(3);
+    const wrong = vectors.neighbourIsSamePurchase.cases
+      .map((c) => [c.name, neighbourIsSamePurchase(c.filing, c.neighbourSource), c.expected])
+      .filter(([, got, expected]) => got !== expected);
     expect(wrong).toEqual([]);
   });
 });

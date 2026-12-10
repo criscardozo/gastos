@@ -61,6 +61,9 @@ export function ServiceDialog({
     String(service?.anchorMonth ?? Number(today.slice(5, 7))),
   );
   const [anchorDate, setAnchorDate] = useState(service?.anchorDate ?? today);
+  // The text in the date field is not a date (WEB-21): see DateInput.
+  const [anchorTyping, setAnchorTyping] = useState(false);
+  const tA11y = useTranslations("a11y");
   const [paidWith, setPaidWith] = useState<PaidWith>(service?.paidWith ?? "debit");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -83,7 +86,7 @@ export function ServiceDialog({
     Number.isInteger(day) &&
     day >= 1 &&
     day <= 31 &&
-    (!fortnightly || /^\d{4}-\d{2}-\d{2}$/.test(anchorDate));
+    (!fortnightly || (/^\d{4}-\d{2}-\d{2}$/.test(anchorDate) && !anchorTyping));
   // At least one price: a row with neither says nothing, and the rules agree.
   // A figure typed that does not parse blocks saving rather than being
   // dropped: "either may be left blank" means blank, and the old test let
@@ -198,7 +201,7 @@ export function ServiceDialog({
           {/* Explicit aria-label: a <label> wrapping a <select> takes its
               accessible name from the label's whole text content, which
               includes every option — so the name would be "Frecuencia" plus
-              the five interval names run together. */}
+              every interval name run together. */}
           <select
             aria-label={t("interval")}
             value={interval}
@@ -220,8 +223,16 @@ export function ServiceDialog({
               aria-label={t("anchorDate")}
               value={anchorDate}
               onChange={setAnchorDate}
+              onValidityChange={(ok) => setAnchorTyping(!ok)}
               className={field}
             />
+            {/* Why Guardar is off, rather than a grey button and no word
+                (W-UI-29). */}
+            {(anchorTyping || anchorDate === "") && (
+              <span className="text-[11.5px] font-semibold text-over-text">
+                {tA11y("dateInvalid")}
+              </span>
+            )}
           </label>
         ) : (
         <div className="grid grid-cols-2 gap-3">
@@ -293,7 +304,7 @@ export function ServiceDialog({
                 else setConfirmDelete(true);
               }}
               className="rounded-full border border-line px-4 py-3 text-sm font-semibold"
-              style={{ color: "var(--over)" }}
+              style={{ color: "var(--over-text)" }}
             >
               {confirmDelete ? t("confirmDelete") : tCommon("delete")}
             </button>

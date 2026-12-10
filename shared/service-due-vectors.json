@@ -4,30 +4,193 @@
   "nextDueDate": {
     "comment": "rule x today -> the first due date ON or after today",
     "cases": [
-      { "name": "monthly, later this month", "rule": { "interval": "monthly", "dueDay": 15 }, "today": "2026-12-07", "expected": "2026-12-15" },
-      { "name": "monthly, already passed this month", "rule": { "interval": "monthly", "dueDay": 5 }, "today": "2026-12-07", "expected": "2027-01-05" },
-      { "name": "monthly, due today is today", "rule": { "interval": "monthly", "dueDay": 7 }, "today": "2026-12-07", "expected": "2026-12-07" },
-      { "name": "the 31st clamps to the end of February", "rule": { "interval": "monthly", "dueDay": 31 }, "today": "2027-02-10", "expected": "2027-02-28" },
-      { "name": "quarterly lands on its anchor month across the year", "rule": { "interval": "quarterly", "dueDay": 10, "anchorMonth": 1 }, "today": "2026-12-07", "expected": "2027-01-10" },
-      { "name": "yearly on the 29th of February waits for a leap year's", "rule": { "interval": "yearly", "dueDay": 29, "anchorMonth": 2 }, "today": "2027-03-01", "expected": "2028-02-29" },
-      { "name": "fortnightly, the next one after the anchor", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "today": "2026-12-07", "expected": "2026-12-18" },
-      { "name": "fortnightly, due today is today", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "today": "2026-12-18", "expected": "2026-12-18" },
-      { "name": "fortnightly, the anchor itself is today", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-07" }, "today": "2026-12-07", "expected": "2026-12-07" },
-      { "name": "fortnightly, an anchor in the future still has a cycle before it", "rule": { "interval": "fortnightly", "anchorDate": "2027-01-15" }, "today": "2026-12-07", "expected": "2026-12-18" },
-      { "name": "fortnightly across the new year", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-25" }, "today": "2027-01-02", "expected": "2027-01-08" },
-      { "name": "fortnightly across a 28-day February", "rule": { "interval": "fortnightly", "anchorDate": "2026-02-20" }, "today": "2026-03-01", "expected": "2026-03-06" }
+      {
+        "name": "monthly, later this month",
+        "rule": {
+          "interval": "monthly",
+          "dueDay": 15
+        },
+        "today": "2026-12-07",
+        "expected": "2026-12-15"
+      },
+      {
+        "name": "monthly, already passed this month",
+        "rule": {
+          "interval": "monthly",
+          "dueDay": 5
+        },
+        "today": "2026-12-07",
+        "expected": "2027-01-05"
+      },
+      {
+        "name": "monthly, due today is today",
+        "rule": {
+          "interval": "monthly",
+          "dueDay": 7
+        },
+        "today": "2026-12-07",
+        "expected": "2026-12-07"
+      },
+      {
+        "name": "the 31st clamps to the end of February",
+        "rule": {
+          "interval": "monthly",
+          "dueDay": 31
+        },
+        "today": "2027-02-10",
+        "expected": "2027-02-28"
+      },
+      {
+        "name": "quarterly lands on its anchor month across the year",
+        "rule": {
+          "interval": "quarterly",
+          "dueDay": 10,
+          "anchorMonth": 1
+        },
+        "today": "2026-12-07",
+        "expected": "2027-01-10"
+      },
+      {
+        "name": "yearly on the 29th of February waits for a leap year's",
+        "rule": {
+          "interval": "yearly",
+          "dueDay": 29,
+          "anchorMonth": 2
+        },
+        "today": "2027-03-01",
+        "expected": "2028-02-29"
+      },
+      {
+        "name": "fortnightly, the next one after the anchor",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-12-04"
+        },
+        "today": "2026-12-07",
+        "expected": "2026-12-18"
+      },
+      {
+        "name": "fortnightly, due today is today",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-12-04"
+        },
+        "today": "2026-12-18",
+        "expected": "2026-12-18"
+      },
+      {
+        "name": "fortnightly, the anchor itself is today",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-12-07"
+        },
+        "today": "2026-12-07",
+        "expected": "2026-12-07"
+      },
+      {
+        "name": "fortnightly, an anchor in the future still has a cycle before it",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2027-01-15"
+        },
+        "today": "2026-12-07",
+        "expected": "2026-12-18"
+      },
+      {
+        "name": "fortnightly across the new year",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-12-25"
+        },
+        "today": "2027-01-02",
+        "expected": "2027-01-08"
+      },
+      {
+        "name": "fortnightly across a 28-day February",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-02-20"
+        },
+        "today": "2026-03-01",
+        "expected": "2026-03-06"
+      }
     ]
   },
   "dueCountInMonth": {
     "comment": "rule x (year, month) -> how many times it falls due in that calendar month. Month intervals give 0 or 1; fortnightly gives 2 or 3.",
     "cases": [
-      { "name": "monthly is always once, even on a clamped 31st", "rule": { "interval": "monthly", "dueDay": 31 }, "year": 2027, "month": 2, "expected": 1 },
-      { "name": "quarterly outside its months", "rule": { "interval": "quarterly", "dueDay": 10, "anchorMonth": 1 }, "year": 2026, "month": 12, "expected": 0 },
-      { "name": "quarterly in its anchor month", "rule": { "interval": "quarterly", "dueDay": 10, "anchorMonth": 1 }, "year": 2027, "month": 1, "expected": 1 },
-      { "name": "fortnightly, twice in the anchor's month", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "year": 2026, "month": 12, "expected": 2 },
-      { "name": "fortnightly, three times when the 1st is a due date", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "year": 2027, "month": 1, "expected": 3 },
-      { "name": "fortnightly, twice in a 28-day February", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "year": 2027, "month": 2, "expected": 2 },
-      { "name": "fortnightly, a month before the anchor counts too", "rule": { "interval": "fortnightly", "anchorDate": "2026-12-04" }, "year": 2026, "month": 11, "expected": 2 }
+      {
+        "name": "monthly is always once, even on a clamped 31st",
+        "rule": {
+          "interval": "monthly",
+          "dueDay": 31
+        },
+        "year": 2027,
+        "month": 2,
+        "expected": 1
+      },
+      {
+        "name": "quarterly outside its months",
+        "rule": {
+          "interval": "quarterly",
+          "dueDay": 10,
+          "anchorMonth": 1
+        },
+        "year": 2026,
+        "month": 12,
+        "expected": 0
+      },
+      {
+        "name": "quarterly in its anchor month",
+        "rule": {
+          "interval": "quarterly",
+          "dueDay": 10,
+          "anchorMonth": 1
+        },
+        "year": 2027,
+        "month": 1,
+        "expected": 1
+      },
+      {
+        "name": "fortnightly, twice in the anchor's month",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-12-04"
+        },
+        "year": 2026,
+        "month": 12,
+        "expected": 2
+      },
+      {
+        "name": "fortnightly, three times when the 1st is a due date",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-12-04"
+        },
+        "year": 2027,
+        "month": 1,
+        "expected": 3
+      },
+      {
+        "name": "fortnightly, twice in a 28-day February",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-12-04"
+        },
+        "year": 2027,
+        "month": 2,
+        "expected": 2
+      },
+      {
+        "name": "fortnightly, a month before the anchor counts too",
+        "rule": {
+          "interval": "fortnightly",
+          "anchorDate": "2026-12-04"
+        },
+        "year": 2026,
+        "month": 11,
+        "expected": 2
+      }
     ]
   },
   "monthTotals": {
@@ -38,41 +201,417 @@
         "year": 2026,
         "month": 12,
         "services": [
-          { "id": "gym", "name": "Gimnasio", "amountAudCents": 2000, "interval": "fortnightly", "anchorDate": "2026-12-04" },
-          { "id": "phone", "name": "Teléfono", "amountAudCents": 5000, "interval": "monthly", "dueDay": 20 }
+          {
+            "id": "gym",
+            "name": "Gimnasio",
+            "amountAudCents": 2000,
+            "interval": "fortnightly",
+            "anchorDate": "2026-12-04"
+          },
+          {
+            "id": "phone",
+            "name": "Teléfono",
+            "amountAudCents": 5000,
+            "interval": "monthly",
+            "dueDay": 20
+          }
         ],
         "expenses": [
-          { "id": "e1", "amountCents": 2100, "categoryId": "services", "note": "gimnasio", "date": "2026-12-04" },
-          { "id": "e2", "amountCents": 900, "categoryId": "groceries", "note": "Gimnasio", "date": "2026-12-05" }
+          {
+            "id": "e1",
+            "amountCents": 2100,
+            "categoryId": "services",
+            "note": "gimnasio",
+            "date": "2026-12-04"
+          },
+          {
+            "id": "e2",
+            "amountCents": 900,
+            "categoryId": "groceries",
+            "note": "Gimnasio",
+            "date": "2026-12-05"
+          }
         ],
-        "expected": { "dueAudCents": 9000, "dueUsdCents": 0, "dueUsdOnlyCents": 0, "chargedAudCents": 2100, "chargedUsdCents": 0, "chargedCount": 1, "dueCount": 3 }
+        "expected": {
+          "dueAudCents": 9000,
+          "dueUsdCents": 0,
+          "dueUsdOnlyCents": 0,
+          "chargedAudCents": 2100,
+          "chargedUsdCents": 0,
+          "chargedCount": 1,
+          "dueCount": 3
+        }
       },
       {
         "name": "three charges for a bill due twice count the first two",
         "year": 2026,
         "month": 12,
         "services": [
-          { "id": "gym", "name": "Gimnasio", "amountAudCents": 2000, "interval": "fortnightly", "anchorDate": "2026-12-04" }
+          {
+            "id": "gym",
+            "name": "Gimnasio",
+            "amountAudCents": 2000,
+            "interval": "fortnightly",
+            "anchorDate": "2026-12-04"
+          }
         ],
         "expenses": [
-          { "id": "e3", "amountCents": 2000, "categoryId": "services", "note": "Gimnasio", "date": "2026-12-30" },
-          { "id": "e1", "amountCents": 2000, "categoryId": "services", "note": "Gimnasio", "date": "2026-12-04" },
-          { "id": "e2", "amountCents": 2050, "categoryId": "services", "note": "Gimnasio", "date": "2026-12-18", "usdCents": 1300 }
+          {
+            "id": "e3",
+            "amountCents": 2000,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-30"
+          },
+          {
+            "id": "e1",
+            "amountCents": 2000,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-04"
+          },
+          {
+            "id": "e2",
+            "amountCents": 2050,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-18",
+            "usdCents": 1300
+          }
         ],
-        "expected": { "dueAudCents": 4000, "dueUsdCents": 0, "dueUsdOnlyCents": 0, "chargedAudCents": 4050, "chargedUsdCents": 1300, "chargedCount": 2, "dueCount": 2 }
+        "expected": {
+          "dueAudCents": 4000,
+          "dueUsdCents": 0,
+          "dueUsdOnlyCents": 0,
+          "chargedAudCents": 4050,
+          "chargedUsdCents": 1300,
+          "chargedCount": 2,
+          "dueCount": 2
+        }
       },
       {
         "name": "a monthly bill charged twice still counts once, as before",
         "year": 2026,
         "month": 12,
         "services": [
-          { "id": "nf", "name": "Netflix", "amountUsdCents": 1500, "interval": "monthly", "dueDay": 3 }
+          {
+            "id": "nf",
+            "name": "Netflix",
+            "amountUsdCents": 1500,
+            "interval": "monthly",
+            "dueDay": 3
+          }
         ],
         "expenses": [
-          { "id": "b", "amountCents": 2400, "categoryId": "services", "note": "Netflix", "date": "2026-12-03", "usdCents": 1500 },
-          { "id": "a", "amountCents": 2400, "categoryId": "services", "note": "Netflix", "date": "2026-12-03", "usdCents": 1500 }
+          {
+            "id": "b",
+            "amountCents": 2400,
+            "categoryId": "services",
+            "note": "Netflix",
+            "date": "2026-12-03",
+            "usdCents": 1500
+          },
+          {
+            "id": "a",
+            "amountCents": 2400,
+            "categoryId": "services",
+            "note": "Netflix",
+            "date": "2026-12-03",
+            "usdCents": 1500
+          }
         ],
-        "expected": { "dueAudCents": 0, "dueUsdCents": 1500, "dueUsdOnlyCents": 1500, "chargedAudCents": 2400, "chargedUsdCents": 1500, "chargedCount": 1, "dueCount": 1 }
+        "expected": {
+          "dueAudCents": 0,
+          "dueUsdCents": 1500,
+          "dueUsdOnlyCents": 1500,
+          "chargedAudCents": 2400,
+          "chargedUsdCents": 1500,
+          "chargedCount": 1,
+          "dueCount": 1
+        }
+      }
+    ]
+  },
+  "statuses": {
+    "comment": "services x the month's expenses x (year, month) -> per service: dueCount; landed = how many of its charges count (at most dueCount, earliest first by date then id); waiting = it falls due this month and fewer have landed than it owes, which is when the screen offers an unmatched expense to link; chargeId = the charge the row reports and compares, the LATEST of the counted ones (the only one, for a monthly bill), so a price that moves on the second fortnight shows up the same month; differenceCents = that charge minus the AUD on file, null without either.",
+    "cases": [
+      {
+        "name": "fortnightly, one of two landed: still waiting, compared on that one",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          {
+            "id": "gym",
+            "name": "Gimnasio",
+            "amountAudCents": 2000,
+            "interval": "fortnightly",
+            "anchorDate": "2026-12-04"
+          }
+        ],
+        "expenses": [
+          {
+            "id": "e1",
+            "amountCents": 2000,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-04"
+          }
+        ],
+        "expected": {
+          "gym": {
+            "dueCount": 2,
+            "landed": 1,
+            "waiting": true,
+            "chargeId": "e1",
+            "differenceCents": 0
+          }
+        }
+      },
+      {
+        "name": "fortnightly, the price moves on the second payment: compared on the latest",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          {
+            "id": "gym",
+            "name": "Gimnasio",
+            "amountAudCents": 2000,
+            "interval": "fortnightly",
+            "anchorDate": "2026-12-04"
+          }
+        ],
+        "expenses": [
+          {
+            "id": "e2",
+            "amountCents": 2200,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-18"
+          },
+          {
+            "id": "e1",
+            "amountCents": 2000,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-04"
+          }
+        ],
+        "expected": {
+          "gym": {
+            "dueCount": 2,
+            "landed": 2,
+            "waiting": false,
+            "chargeId": "e2",
+            "differenceCents": 200
+          }
+        }
+      },
+      {
+        "name": "a third charge beyond what is owed is not the one compared",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          {
+            "id": "gym",
+            "name": "Gimnasio",
+            "amountAudCents": 2000,
+            "interval": "fortnightly",
+            "anchorDate": "2026-12-04"
+          }
+        ],
+        "expenses": [
+          {
+            "id": "e3",
+            "amountCents": 9900,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-30"
+          },
+          {
+            "id": "e1",
+            "amountCents": 2000,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-04"
+          },
+          {
+            "id": "e2",
+            "amountCents": 2000,
+            "categoryId": "services",
+            "note": "Gimnasio",
+            "date": "2026-12-18"
+          }
+        ],
+        "expected": {
+          "gym": {
+            "dueCount": 2,
+            "landed": 2,
+            "waiting": false,
+            "chargeId": "e2",
+            "differenceCents": 0
+          }
+        }
+      },
+      {
+        "name": "monthly charged twice compares the earliest, as it always did",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          {
+            "id": "nf",
+            "name": "Netflix",
+            "amountAudCents": 2299,
+            "interval": "monthly",
+            "dueDay": 3
+          }
+        ],
+        "expenses": [
+          {
+            "id": "b",
+            "amountCents": 2500,
+            "categoryId": "services",
+            "note": "Netflix",
+            "date": "2026-12-03"
+          },
+          {
+            "id": "a",
+            "amountCents": 2299,
+            "categoryId": "services",
+            "note": "Netflix",
+            "date": "2026-12-03"
+          }
+        ],
+        "expected": {
+          "nf": {
+            "dueCount": 1,
+            "landed": 1,
+            "waiting": false,
+            "chargeId": "a",
+            "differenceCents": 0
+          }
+        }
+      },
+      {
+        "name": "not due this month: not waiting, though a charge is still reported",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          {
+            "id": "ins",
+            "name": "Seguro",
+            "amountAudCents": 60000,
+            "interval": "quarterly",
+            "dueDay": 15,
+            "anchorMonth": 1
+          }
+        ],
+        "expenses": [
+          {
+            "id": "s",
+            "amountCents": 60000,
+            "categoryId": "services",
+            "note": "Seguro",
+            "date": "2026-12-02"
+          }
+        ],
+        "expected": {
+          "ins": {
+            "dueCount": 0,
+            "landed": 0,
+            "waiting": false,
+            "chargeId": "s",
+            "differenceCents": 0
+          }
+        }
+      },
+      {
+        "name": "USD-only: nothing to compare",
+        "year": 2026,
+        "month": 12,
+        "services": [
+          {
+            "id": "nf",
+            "name": "Netflix",
+            "amountUsdCents": 1499,
+            "interval": "monthly",
+            "dueDay": 3
+          }
+        ],
+        "expenses": [],
+        "expected": {
+          "nf": {
+            "dueCount": 1,
+            "landed": 0,
+            "waiting": true,
+            "chargeId": null,
+            "differenceCents": null
+          }
+        }
+      }
+    ]
+  },
+  "unmatched": {
+    "comment": "services x the month's expenses -> ids of the Servicios expenses whose note names no service, most recent first, id breaking ties. An expense with an empty (or blank) note is left out: there is nothing in it to link, and offering it drew a blank row with a link button.",
+    "cases": [
+      {
+        "name": "a note naming no service is offered; one naming a service, another category and a blank note are not",
+        "services": [
+          {
+            "id": "nf",
+            "name": "Netflix",
+            "amountAudCents": 2299,
+            "interval": "monthly",
+            "dueDay": 3
+          }
+        ],
+        "expenses": [
+          {
+            "id": "a",
+            "amountCents": 1000,
+            "categoryId": "services",
+            "note": "Amaysim Internet Casa",
+            "date": "2026-12-02"
+          },
+          {
+            "id": "b",
+            "amountCents": 2299,
+            "categoryId": "services",
+            "note": "netflix",
+            "date": "2026-12-03"
+          },
+          {
+            "id": "c",
+            "amountCents": 500,
+            "categoryId": "groceries",
+            "note": "Coles",
+            "date": "2026-12-04"
+          },
+          {
+            "id": "d",
+            "amountCents": 700,
+            "categoryId": "services",
+            "note": "   ",
+            "date": "2026-12-05"
+          },
+          {
+            "id": "e",
+            "amountCents": 800,
+            "categoryId": "services",
+            "note": "",
+            "date": "2026-12-06"
+          },
+          {
+            "id": "f",
+            "amountCents": 900,
+            "categoryId": "services",
+            "note": "Agua",
+            "date": "2026-12-02"
+          }
+        ],
+        "expected": [
+          "a",
+          "f"
+        ]
       }
     ]
   }

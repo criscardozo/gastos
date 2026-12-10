@@ -248,7 +248,8 @@
     "verifyOpen": "Comprobar contra el resumen",
     "verifyPending": "{count, plural, one {Queda 1 cargo sin comprobar} other {Quedan # cargos sin comprobar}}",
     "statementsFailedBody": "No pudimos leer los resúmenes de la tarjeta, así que no sabemos si ya hay uno abierto. Recargá la página para volver a intentar.",
-    "chargesFailed": "No pudimos leer los cargos de este resumen. Recargá la página para volver a intentar."
+    "chargesFailed": "No pudimos leer los cargos de este resumen. Recargá la página para volver a intentar.",
+    "closingBeforeStart": "El cierre no puede ser antes del {date}, que es cuando empieza este resumen."
   },
   "cardsInbox": {
     "title": "Cargos del banco",
@@ -626,6 +627,8 @@
     "nextPeriod": "Período siguiente",
     "date": "Fecha",
     "period": "Período",
-    "amount": "Monto"
+    "amount": "Monto",
+    "openCalendar": "Abrir calendario",
+    "dateInvalid": "Esa fecha no se entiende: escribila como DD/MM/AAAA."
   }
 }

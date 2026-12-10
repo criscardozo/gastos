@@ -69,3 +69,31 @@ describe("readMailbox", () => {
     expect(attempts()).toBe(2);
   });
 });
+
+describe("chargeLookup", () => {
+  /** Code.gs with a UrlFetchApp that answers one fixed response. */
+  function lookup(code, body = "{}") {
+    const context = {
+      console: { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      UrlFetchApp: {
+        fetch: () => ({ getResponseCode: () => code, getContentText: () => body }),
+      },
+    };
+    vm.createContext(context);
+    new vm.Script(SOURCE).runInContext(context);
+    return context.chargeLookup({ projectId: "p", householdId: "h" }, "token", "bbva-x");
+  }
+
+  it("only a 404 is absent; a passing 503 is an error to retry, not 'no charge' (INF-18)", () => {
+    expect(lookup(404)).toEqual({ status: "absent" });
+    expect(lookup(503).status).toBe("error");
+    expect(lookup(429).status).toBe("error");
+  });
+
+  it("reads the neighbour's source, null when the field is absent (INF-11)", () => {
+    expect(
+      lookup(200, JSON.stringify({ fields: { source: { stringValue: "notification" } } })),
+    ).toEqual({ status: "present", source: "notification" });
+    expect(lookup(200, JSON.stringify({ name: "x" }))).toEqual({ status: "present", source: null });
+  });
+});

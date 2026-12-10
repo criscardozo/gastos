@@ -148,7 +148,11 @@ So the authorisation is that write, not the request. Somebody who finds the URL
 gets `{"status":"ignored"}` and costs one Firestore read — and since 2026-12-02
 at most one every 30 seconds: a ping inside that window answers
 `{"status":"throttled"}` before spending anything, so a loop against the URL
-cannot use up the free tier's daily reads. The alternative was a
+cannot use up the free tier's daily reads. The price, accepted: the window is
+stamped by every ping, so somebody hitting the URL every 29 seconds keeps a
+member's "Traer ahora" answering `throttled` too. That costs nothing and
+loses nothing — the 15-minute trigger still runs — it only makes the button
+wait (2026-12-10 review, INF-20). The alternative was a
 shared secret in the clients, which would have been theatre: the web bundle is
 public, so the secret would be too.
 
@@ -161,9 +165,12 @@ Two independent layers, because Gmail groups these emails into a single thread b
 subject (so a thread label would hide every later charge):
 
 1. **Processed message ids** in Script Properties, per message, capped at 400 and
-   paired with a `newer_than:Nd` search. Ids are remembered even when an email
-   produces no charge (a reversal, an unfamiliar format), so nothing is re-parsed
-   forever.
+   paired with a `newer_than:Nd` search. Ids are remembered when an email is not
+   a purchase notice (a reversal, a statement), so nothing is re-parsed forever.
+   A purchase notice the parser cannot read is NOT remembered: the run fails
+   and reads it again every 15 minutes, until a fixed `parse.js` is pasted or
+   36 hours pass. Past 36 hours it is dropped, and the run's log counts it as
+   "purchase notice(s) past 36 h" and warns "expired unread".
 2. **The document id is built from the charge** — `bbva-<date>-<usdCents>-<card>`
    (`bankChargeId` in `parse.js`, shared/bank-charge-id-vectors.json). A create
    for a charge already there comes back `409 ALREADY_EXISTS` and is treated as
@@ -171,11 +178,15 @@ subject (so a thread label would hide every later charge):
    and since 2026-10-26 it also deduplicates against the iOS action "Cargo del
    banco", which files the same purchases from the BBVA app's notification under
    the same id. (It used to be the Gmail message id, which only this script
-   knows.)
+   knows.) The day before and after are looked up too, because the two sources
+   can date one purchase a day apart near midnight — but a neighbour counts only
+   when the OTHER source filed it (`neighbourIsSamePurchase`), so the same
+   purchase on two consecutive days is two charges. A lookup that answers
+   anything but 200 or 404 leaves the message for the next run.
 
-A **matched** charge is deleted from Firestore on the spot. A **discarded** one is
-only stamped (`dismissedAt`) and stays recoverable for 48 hours before a client
-sweep deletes it — see `shared/schema.md`. Either way it is layer 1 that stops
+A **matched** charge is stamped (`assignedAt`, since 2026-10-27) and a
+**discarded** one too (`dismissedAt`); both stay for 48 hours before a client
+sweep deletes them — see `shared/schema.md`. Either way it is layer 1 that stops
 the next sweep re-creating it, which is why the memory is not optional: without
 it, discarding a charge would just make it come back fifteen minutes later.
 

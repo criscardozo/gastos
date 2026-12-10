@@ -297,7 +297,11 @@ a client may write, and the charge may be deleted.
 the notification by when the Shortcut ran; near midnight they can differ by a
 day and build two ids. Before creating, both writers look for the same amount
 and card under the neighbouring days' ids (`neighbours` in
-`shared/bank-charge-id-vectors.json`) and treat a hit as already filed. The
+`shared/bank-charge-id-vectors.json`) and treat a hit as already filed — but
+only a hit the OTHER source filed (`source` says which; `neighbourIsSamePurchase`
+in the same file). One source never dates its own purchases a day apart, so the
+same amount on the same card on consecutive days, reported the same way, is two
+purchases (2026-12-10 review, INF-11). The
 ingestion also files no email older than 36 hours: past the clients' 48-hour
 sweep a re-read could otherwise file a settled purchase as pending again.
 

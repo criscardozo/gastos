@@ -233,6 +233,15 @@ final class BankChargeInboxTests: XCTestCase {
         )
     }
 
+    func testSavingTheSameUsdDoesNotTakeTheVerificationBack() {
+        // IOS-21: the verify sheet saved untouched reopened the charge.
+        XCTAssertFalse(BankChargeInbox.verificationTakenBack(previousUsdCents: 2609, newUsdCents: 2609))
+        XCTAssertTrue(BankChargeInbox.verificationTakenBack(previousUsdCents: 2609, newUsdCents: 2610))
+        XCTAssertTrue(BankChargeInbox.verificationTakenBack(previousUsdCents: 2609, newUsdCents: nil))
+        // Nothing verified it, so there is nothing to take back.
+        XCTAssertFalse(BankChargeInbox.verificationTakenBack(previousUsdCents: nil, newUsdCents: 2609))
+    }
+
     func testOnlyAssignedChargesAreReopened() throws {
         let day = try XCTUnwrap(CalendarDate("2026-12-01"))
         // Pending, or dismissed by hand: neither is what verified the expense.

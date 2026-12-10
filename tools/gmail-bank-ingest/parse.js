@@ -204,6 +204,17 @@ function neighbourChargeIds(date, usdCents, cardLast4) {
   });
 }
 
+/**
+ * Whether a charge already filed under a neighbouring day is the purchase
+ * being filed now: only when the OTHER source filed it. `filing` is "email" or
+ * "notification"; `neighbourSource` is the neighbour's `source` field, null
+ * when absent. See the "neighbourIsSamePurchase" group in
+ * shared/bank-charge-id-vectors.json, which iOS runs too.
+ */
+function neighbourIsSamePurchase(filing, neighbourSource) {
+  return (neighbourSource === "notification") !== (filing === "notification");
+}
+
 /** The charge in one notification, or null for anything else. */
 function parseBankNotification(html, timeZone) {
   var result = classifyBankNotification(html, timeZone);
@@ -219,5 +230,6 @@ if (typeof module !== "undefined" && module.exports) {
     classifyBankNotification: classifyBankNotification,
     bankChargeId: bankChargeId,
     neighbourChargeIds: neighbourChargeIds,
+    neighbourIsSamePurchase: neighbourIsSamePurchase,
   };
 }

@@ -55,7 +55,10 @@ struct ServicesView: View {
                             // filed under Servicios whose note names no
                             // service. Nothing links them but the name, so
                             // this is how the two are put together.
-                            candidates: store.statuses[service.id]?.charge == nil
+                            // While a charge is still owed, not only when
+                            // there is none: a fortnightly bill's second
+                            // payment can come in under the bill's wording too.
+                            candidates: store.statuses[service.id]?.waiting == true
                                 ? store.unmatchedExpenses : [],
                             onLink: { expense in
                                 store.linkExpense(expense, to: service, model: model)
@@ -278,11 +281,9 @@ private struct ServiceRow: View {
                     .foregroundStyle(Theme.inkTertiary)
             } else if let charge = status.charge {
                 // A fortnightly bill is paid two or three times a month: the
-                // line dates the latest that counts and says how many have
-                // landed, where a monthly one has its single charge.
-                let landed = status.charges.prefix(status.dueCount)
-                let latest = landed.last ?? charge
-                let chargedOn = l10n.t("services.chargedOn", l10n.dayMonth(CalendarDate(latest.date) ?? today, timeZone: timeZone))
+                // line dates the latest that counts (which is `charge`) and
+                // says how many have landed.
+                let chargedOn = l10n.t("services.chargedOn", l10n.dayMonth(CalendarDate(charge.date) ?? today, timeZone: timeZone))
                 // One element, so that in a column the tick stays with its
                 // sentence instead of taking a line of its own.
                 HStack(spacing: 5) {
@@ -290,7 +291,7 @@ private struct ServiceRow: View {
                         .appFont(14)
                         .foregroundStyle(Theme.green)
                     Text(status.dueCount > 1
-                         ? "\(chargedOn) · \(l10n.t("services.chargedOfDue", landed.count, status.dueCount))"
+                         ? "\(chargedOn) · \(l10n.t("services.chargedOfDue", status.landed, status.dueCount))"
                          : chargedOn)
                         .appFont(11.5, .semibold)
                         .foregroundStyle(Theme.greenText)
