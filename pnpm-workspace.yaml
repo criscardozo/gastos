@@ -91,6 +91,14 @@ overrides:
   #     libraries pin. Every pattern it sees is a constant in those tools'
   #     own source, never input. The other copy, 10.2.6 via typescript-eslint,
   #     went away by moving typescript-eslint to 8.74, which asks ^11.
+  #   unzipper 0.10.14 (not_used, 11/12/2026): Zip Slip when EXTRACTING an
+  #     archive to disk. It comes with exceljs, which this app only uses to
+  #     write workbooks in the browser — no filesystem, no zip ever read. The
+  #     fix is 0.12, a breaking jump under 0.x rules.
+  #   glob 10.5.0 (tolerable_risk, 11/12/2026): an absolute `ignore` pattern
+  #     bypassed when the root holds braces. Dev-only, through firebase-tools'
+  #     archiver, exegesis and rimraf, with constant patterns; the fix exists
+  #     only in 14.x.
   # If any parent ever ships a same-major fix, delete the dismissal and put the
   # override here instead.
 
