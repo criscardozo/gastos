@@ -31,5 +31,20 @@
   },
   "bundleId": "dev.cardozo.gastos",
   "iosScheme": "Gastos",
-  "iosDevice": "00008150-001224CA3A85401C"
+  "iosDevice": "00008150-001224CA3A85401C",
+  "ingest": {
+    "scriptId": "1EKBAgQuu735SfVGbY8MZcGlAeg6BAEPQT2S74Ql3skWIYsS8V0FWHVLu",
+    "dir": "tools/gmail-bank-ingest",
+    "files": {
+      "Code.gs": "Code.gs",
+      "parse.js": "parse.js.gs",
+      "config.js": "config.js.gs",
+      "ping.js": "ping.js.gs",
+      "appsscript.json": "appsscript.json"
+    },
+    "deploymentIds": [
+      "AKfycbx65xfXbAEJROnn-3yRcAHsVm3uTu30nqw-_j_phSgN__oMuPl39sGLkatC-YxSEhdQTg",
+      "AKfycbxq9Vn_eMC_fLdLV4itZFL0ABHr0BdMZCzZeOyA68vECKBawpVIHcikn48tdpHan4h9mw"
+    ]
+  }
 }

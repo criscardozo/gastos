@@ -11,6 +11,7 @@
     "test:web": "pnpm --filter web test",
     "test:rules": "pnpm --filter rules-tests test",
     "test:ingest": "pnpm --filter gmail-bank-ingest test",
+    "ingest:push": "node scripts/push-ingest.mjs",
     "verify:pwa": "node scripts/verify-pwa.mjs",
     "emulators": "firebase/rules-tests/node_modules/.bin/firebase emulators:start --config firebase/firebase.json --project qcris-gastos-diarios",
     "deploy:rules": "firebase/rules-tests/node_modules/.bin/firebase deploy --only firestore:rules,firestore:indexes --config firebase/firebase.json --project qcris-gastos-diarios",

@@ -391,8 +391,8 @@ provoca; compilan y la lógica que se pudo sacar a `Core` tiene test. Las
 traducciones de las acciones de Atajos (I-UI-21) no se miraron con el
 teléfono en inglés.
 
-**Hay que pegar de nuevo el Apps Script** (`Code.gs` y `parse.js` cambiaron en
-la tanda 2): el latido muestra `version: "2026-12-11"` cuando está.
+**Apps Script:** publicado el 11/12/2026 con `pnpm ingest:push` (nuevo: clasp
+en vez de pegar a mano), versión 9 en los dos deployments del web app.
 
 Siguen abiertos, como el 2/12: tests de `run`/`runLocked` de la ingesta, la
 deriva de índices, e INF-7 (riesgo aceptado). WEB-27 (vectores del parseo de

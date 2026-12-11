@@ -8,6 +8,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@google/clasp": "3.4.1",
     "vitest": "catalog:"
   }
 }

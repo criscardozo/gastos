@@ -81,11 +81,22 @@ without breaking the other. The key file never goes near the repo — paste its
    `ping.js` (as `.gs` files — paste the contents; Apps Script concatenates
    files, so their functions become available to `Code.gs`) and `Code.gs`.
 
-   **Nothing here syncs itself.** Apps Script has no connection to this repo, so
-   every change to these files has to be pasted again — and a web app keeps
-   serving the version it was deployed from, so after pasting you also have to
-   publish a new version (see below). "Script function not found: doGet" is what
-   an out-of-date project looks like from the browser.
+   **After the first setup, do not paste: run `pnpm ingest:push`** (since
+   2026-12-11). It pushes these files with clasp (pinned in this folder's
+   devDependencies) into the project named in `scripts/project.json`
+   (`ingest.scriptId`), makes a new version and moves every web app deployment
+   in `ingest.deploymentIds` to it, so the URLs the apps call do not change.
+   `--dry-run` shows what would go. Once per machine:
+   `pnpm --filter gmail-bank-ingest exec clasp login`, with the Apps Script API
+   turned on at <https://script.google.com/home/usersettings>. It replaces the
+   project's files with these, so anything edited only in the browser is lost —
+   which is the point: the repo is the copy that counts. Bump `INGEST_VERSION`
+   in `Code.gs` with every change; the heartbeat says which copy runs.
+
+   Pasting by hand is what this replaced, and it was the step that got skipped:
+   after the 2026-12-10 review the heartbeat still showed the 2026-12-02 copy.
+   "Script function not found: doGet" is what an out-of-date project looks
+   like from the browser.
 3. **Project Settings → check "Show appsscript.json manifest file"**, then
    replace that file with the `appsscript.json` here. This is what keeps the
    Gmail authorisation READ-ONLY: do it before the first run, because the scopes
@@ -127,9 +138,12 @@ ask for a run immediately.
    people miss), then **Deploy → New deployment → Web app**. Execute as *me*,
    access **Anyone**. Copy the `/exec` URL.
 
-   Already deployed once? **Deploy → Manage deployments → the pencil → Version:
-   New version → Deploy.** Editing the code is not enough: the URL keeps serving
-   the version it was published from.
+   Already deployed once? `pnpm ingest:push` publishes the new version on the
+   same deployment. Editing the code is not enough: the URL keeps serving the
+   version it was published from. A new deployment's id goes in
+   `scripts/project.json` → `ingest.deploymentIds`, or it is left behind.
+   (The manifest here carries the `webapp` block — anonymous access, executed
+   as the deployer — because a push replaces the project's manifest too.)
 10. Give it to the clients:
     - web: `NEXT_PUBLIC_INGEST_URL` in the Vercel project's env vars;
     - iOS: `xcodebuild ... GD_INGEST_URL=https://script.google.com/.../exec`,

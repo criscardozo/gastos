@@ -114,6 +114,10 @@ All JS commands run from the repo root (pnpm workspace):
   build), restaura los perfiles si falla y aborta si la firma emitida dura menos
   de un día. Antes de tocar nada lee la lista de Apple IDs de Xcode: si está
   vacía corta ahí (hay que volver a agregar la cuenta con +), sin compilar.
+- `pnpm ingest:push` — publishes `tools/gmail-bank-ingest` to its Apps Script
+  project with clasp and moves its web app deployments to the new version
+  (`scripts/push-ingest.mjs`, ids in `scripts/project.json` → `ingest`).
+  Replaces pasting by hand. Needs `clasp login` once per machine.
 - Deploy rules: `pnpm deploy:rules` (rules + indexes). Both it and `pnpm emulators`
   run the workspace's own firebase-tools (`firebase/rules-tests`), the one CI
   and `test:rules` use, never a global `firebase`: on this machine the global
