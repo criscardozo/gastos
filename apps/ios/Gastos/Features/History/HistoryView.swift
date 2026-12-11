@@ -491,7 +491,7 @@ struct HistoryView: View {
         // The fetch chip is the reason this row can show with nothing else in
         // it: it is exactly when there is no charge that somebody wants one.
         let canFetch = AppModel.ingestEndpoint != nil
-        if unverifiedCount > 0 || pending > 0 || canFetch {
+        if unverifiedCount > 0 || pending > 0 || canFetch || model.recurringToReview > 0 {
             // Both counts on ONE line. The bank's used to be a full-width blue
             // bar of its own below this one, so two numbers cost three lines
             // before anything you came to read — measured on the phone with a
@@ -530,6 +530,19 @@ struct HistoryView: View {
 
     @ViewBuilder
     private func chipItems(pending: Int, canFetch: Bool) -> some View {
+                // What the recurring rules filed or need an amount for. The
+                // sheet used to open by itself over any screen; it opens from
+                // here now, when somebody is looking at the expenses.
+                if model.recurringToReview > 0 {
+                    chip(
+                        icon: "arrow.triangle.2.circlepath",
+                        label: l10n.t("recurring.reviewChip", model.recurringToReview),
+                        on: false,
+                        onColor: Theme.accentStrong,
+                        onBackground: Theme.accentSoft
+                    ) { model.showRecurringPrompt = true }
+                    .fixedSize()
+                }
                 if unverifiedCount > 0 {
                     chip(
                         icon: "exclamationmark.circle.fill",

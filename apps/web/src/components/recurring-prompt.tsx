@@ -82,8 +82,8 @@ export function RecurringPrompt({
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-ink">{t("promptTitle")}</h2>
-          <button type="button" onClick={onDismissed} aria-label={tCommon("cancel")}>
-            <Icon name="expand_more" size={22} className="text-ink-3" />
+          <button type="button" onClick={onDismissed} aria-label={tCommon("close")}>
+            <Icon name="close" size={20} className="text-ink-3" />
           </button>
         </div>
 

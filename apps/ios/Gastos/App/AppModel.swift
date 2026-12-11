@@ -61,9 +61,9 @@ final class AppModel {
     /// Whether the last current-period snapshot held writes the server had
     /// not acknowledged yet. See the month total in refreshExpenseListeners.
     private var currentHadPendingWrites = false
-    /// Up when the rules have something to report or to ask. Offered once per
-    /// launch: postponing loses nothing, because what is left stays pending and
-    /// keeps showing in Historial.
+    /// Up while the recurring sheet is open. Opened from the chip in Gastos
+    /// (`recurringToReview`), never by itself since 2026-12-11. Postponing
+    /// loses nothing: what is left stays pending and keeps showing in Gastos.
     var showRecurringPrompt = false
     /// What the rules filed on their own, for the sheet to report.
     ///
@@ -1301,6 +1301,8 @@ final class AppModel {
         guard let uid else { return }
         userProfile?.language = language
         write { try await self.firestore.updateUser(uid: uid, fields: ["language": language]) }
+        let l10n = self.l10n
+        Task { await ReminderService.languageChanged(l10n: l10n) }
     }
 
     /// Renames the household, trimming and capping to the 60 characters the

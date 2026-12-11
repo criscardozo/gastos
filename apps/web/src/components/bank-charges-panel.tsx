@@ -402,9 +402,12 @@ export function BankChargesPanel({
                         ? displayMerchant(charge.merchant)
                         : formatUsd(charge.usdCents, locale)
                     }`}
-                    className="flex items-center text-ink-2"
+                    // With a word, not the icon alone: "↻" told nobody what it
+                    // did without hovering (2026-12-10 review, W-UI-25).
+                    className="flex items-center gap-1 text-[12.5px] font-semibold text-ink-2"
                   >
-                    <Icon name="autorenew" size={17} />
+                    <Icon name="autorenew" size={15} />
+                    {tRecurring("fromChargeShort")}
                   </button>
                   <button
                     type="button"

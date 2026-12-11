@@ -51,6 +51,15 @@ enum ReminderService {
         }
     }
 
+    /// The app's language changed: the body was fixed when it was scheduled,
+    /// so the reminder kept speaking the old language until it was turned off
+    /// and on (2026-12-10 review, I-UI-22).
+    static func languageChanged(l10n: L10n) async {
+        if isEnabled {
+            await schedule(l10n: l10n)
+        }
+    }
+
     /// Whether notifications are denied at the system level (the toggle
     /// then shows a footnote pointing to system settings).
     static func isDenied() async -> Bool {
@@ -65,6 +74,7 @@ enum ReminderService {
         content.title = "Gastos"
         content.body = l10n.t("reminder.body")
         content.sound = .default
+        content.userInfo = ["route": "nuevo"]
 
         var components = DateComponents()
         let time = self.time
@@ -74,7 +84,8 @@ enum ReminderService {
 
         let request = UNNotificationRequest(identifier: requestId, content: content, trigger: trigger)
         try? await UNUserNotificationCenter.current().add(request)
-        // Tapping the notification just opens the app — quick entry is the
-        // default tab, so no deep-link handling is needed.
+        // Tapping it opens quick entry, through NotificationRouter's "nuevo"
+        // route. It used to rely on quick entry being the default tab, which
+        // it stopped being; the reminder opened Resumen.
     }
 }

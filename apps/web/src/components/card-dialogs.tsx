@@ -101,8 +101,8 @@ export function VerifyStatementDialog({
               })}
             </span>
           </div>
-          <button type="button" onClick={onClose} aria-label={tCommon("cancel")}>
-            <Icon name="expand_more" size={22} className="text-ink-3" />
+          <button type="button" onClick={onClose} aria-label={tCommon("close")}>
+            <Icon name="close" size={20} className="text-ink-3" />
           </button>
         </div>
 
@@ -196,6 +196,8 @@ export function CardChargeDialog({
   useEscape(onClose);
 
   const [date, setDate] = useState(charge?.date ?? defaultDate);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const tServices = useTranslations("services");
   const [detail, setDetail] = useState(charge?.detail ?? "");
   const [brand, setBrand] = useState<CardBrand>(charge?.card ?? "visa");
   // Defaults to off: on two real statements the bank taxed one merchant as a
@@ -229,8 +231,8 @@ export function CardChargeDialog({
           <h2 className="text-base font-bold text-ink">
             {charge === null ? t("addCharge") : t("editCharge")}
           </h2>
-          <button type="button" onClick={onClose} aria-label={tCommon("cancel")}>
-            <Icon name="expand_more" size={22} className="text-ink-3" />
+          <button type="button" onClick={onClose} aria-label={tCommon("close")}>
+            <Icon name="close" size={20} className="text-ink-3" />
           </button>
         </div>
 
@@ -345,13 +347,18 @@ export function CardChargeDialog({
             {tCommon("save")}
           </button>
           {onDelete !== null && (
+            // Asks once, like deleting a service: a card charge is gone for
+            // good, with nothing to bring it back (2026-12-10 review, W-UI-28).
             <button
               type="button"
-              onClick={onDelete}
+              onClick={() => {
+                if (confirmDelete) onDelete();
+                else setConfirmDelete(true);
+              }}
               className="rounded-full border border-line px-4 py-3 text-sm font-semibold"
               style={{ color: "var(--over-text)" }}
             >
-              {tCommon("delete")}
+              {confirmDelete ? tServices("confirmDelete") : tCommon("delete")}
             </button>
           )}
         </div>
@@ -455,8 +462,8 @@ export function StatementDatesDialog({
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-ink">{t("newStatement")}</h2>
-          <button type="button" onClick={onClose} aria-label={tCommon("cancel")}>
-            <Icon name="expand_more" size={22} className="text-ink-3" />
+          <button type="button" onClick={onClose} aria-label={tCommon("close")}>
+            <Icon name="close" size={20} className="text-ink-3" />
           </button>
         </div>
 
@@ -629,8 +636,8 @@ export function CardFeesDialog({
       >
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-ink">{t("arsSettings")}</h2>
-          <button type="button" onClick={onClose} aria-label={tCommon("cancel")}>
-            <Icon name="expand_more" size={22} className="text-ink-3" />
+          <button type="button" onClick={onClose} aria-label={tCommon("close")}>
+            <Icon name="close" size={20} className="text-ink-3" />
           </button>
         </div>
 

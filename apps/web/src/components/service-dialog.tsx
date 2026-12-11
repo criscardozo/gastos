@@ -119,6 +119,29 @@ export function ServiceDialog({
     }).format(new Date(Date.UTC(2026, i, 1))),
   );
 
+  // Switching carries the rule over instead of starting blank (2026-12-10
+  // review, WEB-30): into fortnightly, the anchor is the bill's next due
+  // date under the rule it had, not today; out of it, the day is the
+  // anchor's day, not whatever the day field held before.
+  const changeInterval = (next: ServiceInterval) => {
+    if (next === "fortnightly" && !fortnightly && dayValid) {
+      setAnchorDate(
+        nextDueDate(
+          {
+            interval,
+            dueDay: day,
+            anchorMonth: interval === "monthly" ? null : Number(anchorMonth),
+          },
+          today,
+        ),
+      );
+      setAnchorTyping(false);
+    } else if (next !== "fortnightly" && fortnightly && dayValid) {
+      setDueDay(String(day));
+    }
+    setInterval(next);
+  };
+
   const submit = () => {
     if (!valid) return;
     onSave({
@@ -154,8 +177,8 @@ export function ServiceDialog({
           <h2 className="text-base font-bold text-ink">
             {service === null ? t("add") : t("edit")}
           </h2>
-          <button type="button" onClick={onClose} aria-label={tCommon("cancel")}>
-            <Icon name="expand_more" size={22} className="text-ink-3" />
+          <button type="button" onClick={onClose} aria-label={tCommon("close")}>
+            <Icon name="close" size={20} className="text-ink-3" />
           </button>
         </div>
 
@@ -205,7 +228,7 @@ export function ServiceDialog({
           <select
             aria-label={t("interval")}
             value={interval}
-            onChange={(e) => setInterval(e.target.value as ServiceInterval)}
+            onChange={(e) => changeInterval(e.target.value as ServiceInterval)}
             className={`${field} pr-9`}
           >
             {SERVICE_INTERVALS.map((value) => (

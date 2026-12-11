@@ -5638,6 +5638,23 @@
         }
       }
     },
+    "recurring.reviewChip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring · %ld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurrentes · %ld"
+          }
+        }
+      }
+    },
     "bank.createExpense": {
       "localizations": {
         "es": {
@@ -6629,6 +6646,210 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gastos: la notificación no es una compra (no trae comercio ni tarjeta). No se cargó."
+          }
+        }
+      }
+    },
+    "Cargar pago": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log payment"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargar pago"
+          }
+        }
+      }
+    },
+    "Guarda un pago como gasto sin abrir la app. Para la automatización de Transacción de Atajos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves a payment as an expense without opening the app. For the Shortcuts Transaction automation."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda un pago como gasto sin abrir la app. Para la automatización de Transacción de Atajos."
+          }
+        }
+      }
+    },
+    "Monto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monto"
+          }
+        }
+      }
+    },
+    "Comercio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comercio"
+          }
+        }
+      }
+    },
+    "Cargar ${amount} de ${merchant}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log ${amount} from ${merchant}"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargar ${amount} de ${merchant}"
+          }
+        }
+      }
+    },
+    "Gastos: iniciá sesión en la app para cargar pagos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos: sign in to the app to log payments."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos: iniciá sesión en la app para cargar pagos."
+          }
+        }
+      }
+    },
+    "Gastos: no encontré tu hogar. Abrí la app una vez con conexión.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos: could not find your household. Open the app once while online."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos: no encontré tu hogar. Abrí la app una vez con conexión."
+          }
+        }
+      }
+    },
+    "Cargo del banco": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bank charge"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargo del banco"
+          }
+        }
+      }
+    },
+    "Guarda la notificación de compra del banco como cargo del banco, sin abrir la app. Para la automatización de notificaciones de BBVA.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves the bank's purchase notification as a bank charge, without opening the app. For the BBVA notification automation."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda la notificación de compra del banco como cargo del banco, sin abrir la app. Para la automatización de notificaciones de BBVA."
+          }
+        }
+      }
+    },
+    "Notificación": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificación"
+          }
+        }
+      }
+    },
+    "Cargo del banco desde ${text}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bank charge from ${text}"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargo del banco desde ${text}"
+          }
+        }
+      }
+    },
+    "Gastos: iniciá sesión en la app para cargar cargos del banco.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos: sign in to the app to log bank charges."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastos: iniciá sesión en la app para cargar cargos del banco."
           }
         }
       }

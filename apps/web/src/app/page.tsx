@@ -617,7 +617,10 @@ export default function DashboardPage() {
               reports as scrollable, showing a scrollbar under bars that fit.
               Real overflow still scrolls (six periods on a phone), just
               without the chrome. */}
-          <div className="no-scrollbar flex flex-1 items-stretch gap-3 overflow-x-auto px-1 pt-2 lg:gap-[18px]">
+          {/* Bars capped and centred: with two periods on record each one
+              was a slab a third of the screen wide (2026-12-10 review,
+              W-UI-31). Six still fill the card. */}
+          <div className="no-scrollbar flex flex-1 items-stretch justify-center gap-3 overflow-x-auto px-1 pt-2 lg:gap-[18px]">
             {trend.map(({ period: p, spent: pSpent }) => {
               const over = pSpent !== null && pSpent > p.amountCents;
               const isCurrentBar =
@@ -633,7 +636,7 @@ export default function DashboardPage() {
               return (
                 <div
                   key={p.startDate}
-                  className="flex min-w-[62px] flex-1 flex-col gap-2"
+                  className="flex min-w-[62px] max-w-[132px] flex-1 flex-col gap-2"
                 >
                   <div className="relative flex min-h-[140px] flex-1 items-end">
                     <div

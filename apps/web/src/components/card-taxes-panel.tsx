@@ -158,9 +158,9 @@ export function CardTaxes({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label={tCommon("cancel")}
+                aria-label={tCommon("close")}
               >
-                <Icon name="expand_more" size={22} className="text-ink-3" />
+                <Icon name="close" size={20} className="text-ink-3" />
               </button>
             </div>
           </div>

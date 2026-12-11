@@ -450,6 +450,9 @@ final class NotificationRouter: NSObject, @preconcurrency UNUserNotificationCent
         case "cargos": AppModel.requestBankCharges()
         case "tarjetas": AppModel.requestCards()
         case "historial": AppModel.requestHistory()
+        // The daily reminder: "cargá los gastos del día" lands on the entry
+        // screen, not on Resumen (2026-12-10 review, IOS-IMP-1).
+        case "nuevo": AppModel.requestQuickEntry()
         default: break
         }
         completionHandler()

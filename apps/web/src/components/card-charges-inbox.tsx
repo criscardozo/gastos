@@ -215,8 +215,12 @@ export function CardChargesInbox({
                   }}
                   className="ml-auto rounded-full bg-accent-fill px-3.5 py-[7px] primary-disabled"
                 >
+                  {/* Says what is missing while no card is chosen, as the
+                      iPhone does: a grey "Agregar" read as broken (2026-12-10
+                      review, W-UI-22). Not a one-tap add: adding takes the
+                      charge off the bank list, which a stray tap should not. */}
                   <span className="text-[12.5px] font-bold text-white">
-                    {t("add")}
+                    {brand === null ? t("pickCard") : t("add")}
                   </span>
                 </button>
                 <button

@@ -221,6 +221,40 @@ export function CategoriesCard({ household }: { household: Household }) {
                 {row.label}
               </span>
             )}
+            {/* Shown on the row being pointed at or tabbed into, where a mouse
+                exists. Four icons on each of nine rows was a column of 36
+                controls beside the list, drowning the names and the one
+                control that is a setting — the switch, which stays. Still
+                laid out while hidden, so the row does not shift on hover; and
+                on a touch screen, with no hover to reveal them, always there.
+                Before the switch, not after it: hidden, they left the switch
+                floating mid-card with an empty gap to its right (2026-12-10
+                review, W-UI-24). */}
+            <div className="flex flex-none items-center gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+              <IconButton
+                name="keyboard_arrow_up"
+                ariaLabel={t("moveUp", { name: row.label })}
+                disabled={index === 0}
+                onClick={() => move(index, -1)}
+              />
+              <IconButton
+                name="keyboard_arrow_down"
+                ariaLabel={t("moveDown", { name: row.label })}
+                disabled={index === active.length - 1}
+                onClick={() => move(index, 1)}
+              />
+              <IconButton
+                name="edit"
+                ariaLabel={t("rename", { name: row.label })}
+                onClick={() => startRename(row)}
+              />
+              <IconButton
+                name="archive"
+                ariaLabel={t("archive", { name: row.label })}
+                disabled={active.length <= 1}
+                onClick={() => archive(row)}
+              />
+            </div>
             {/* Whether this category eats into the period budget. Off means
                 the spending is still recorded, just not counted. */}
             <button
@@ -249,37 +283,6 @@ export function CategoriesCard({ household }: { household: Household }) {
                 style={{ left: countsToBudget(row.def) ? 18 : 2 }}
               />
             </button>
-            {/* Shown on the row being pointed at or tabbed into, where a mouse
-                exists. Four icons on each of nine rows was a column of 36
-                controls beside the list, drowning the names and the one
-                control that is a setting — the switch, which stays. Still
-                laid out while hidden, so the row does not shift on hover; and
-                on a touch screen, with no hover to reveal them, always there. */}
-            <div className="flex flex-none items-center gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-              <IconButton
-                name="keyboard_arrow_up"
-                ariaLabel={t("moveUp", { name: row.label })}
-                disabled={index === 0}
-                onClick={() => move(index, -1)}
-              />
-              <IconButton
-                name="keyboard_arrow_down"
-                ariaLabel={t("moveDown", { name: row.label })}
-                disabled={index === active.length - 1}
-                onClick={() => move(index, 1)}
-              />
-              <IconButton
-                name="edit"
-                ariaLabel={t("rename", { name: row.label })}
-                onClick={() => startRename(row)}
-              />
-              <IconButton
-                name="archive"
-                ariaLabel={t("archive", { name: row.label })}
-                disabled={active.length <= 1}
-                onClick={() => archive(row)}
-              />
-            </div>
           </div>
         ))}
       </div>

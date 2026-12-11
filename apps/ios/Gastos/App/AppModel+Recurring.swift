@@ -196,8 +196,15 @@ extension AppModel {
                 recurringFiled.append(claim)
             }
         }
-        showRecurringPrompt = true
+        // Not opened here any more. It came up by itself over whatever
+        // screen was open (Cristian, 11/12/2026: «ya no»); what it reports
+        // and asks now waits behind a chip in Gastos — `recurringToReview` —
+        // and a charge it would ask about stays pending there anyway.
     }
+
+    /// What the recurring sheet has to say: charges the rules filed, and
+    /// charges they need an amount for. Zero hides the chip in Gastos.
+    var recurringToReview: Int { recurringFiled.count + recurringAskQueue.count }
 
     /// The sheet closed: what it reported and asked is over. What was FILED
     /// is still remembered (`filedChargeIds`), which is what keeps an undo from
