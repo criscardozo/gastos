@@ -17,7 +17,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { CurrencyTag } from "@/components/ui/marks";
 import type { ServiceDoc } from "@/lib/firebase/converters";
 import type { ServiceInput } from "@/lib/firebase/mutations";
-import { centsToInput, parseAmountToCents } from "@/lib/money";
+import { centsToInput } from "@/lib/money";
+import { formRule, serviceFormInput, type ServiceForm } from "@/lib/service-form";
 import {
   SERVICE_INTERVALS,
   nextDueDate,
@@ -75,43 +76,24 @@ export function ServiceDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const audCents = parseAmountToCents(aud, locale);
-  const usdCents = parseAmountToCents(usd, locale);
   const fortnightly = interval === "fortnightly";
-  // A fortnightly bill stores its anchor's day as `dueDay` too, so every
-  // reader that wants "the day" has one — an older client, which knows no
-  // fortnightly, then shows it as monthly on that day rather than losing it.
-  const day = fortnightly ? Number(anchorDate.slice(8, 10)) : Number(dueDay);
-  const dayValid =
-    Number.isInteger(day) &&
-    day >= 1 &&
-    day <= 31 &&
-    (!fortnightly || (/^\d{4}-\d{2}-\d{2}$/.test(anchorDate) && !anchorTyping));
-  // At least one price: a row with neither says nothing, and the rules agree.
-  // A figure typed that does not parse blocks saving rather than being
-  // dropped: "either may be left blank" means blank, and the old test let
-  // "1,2,3" in AUD beside a valid USD save as a USD-only service, the AUD
-  // silently gone.
-  const unreadable =
-    (aud.trim() !== "" && audCents === null) ||
-    (usd.trim() !== "" && usdCents === null);
-  const valid =
-    name.trim() !== "" &&
-    dayValid &&
-    !unreadable &&
-    (audCents !== null || usdCents !== null);
-
-  const preview = dayValid
-    ? nextDueDate(
-        {
-          interval,
-          dueDay: day,
-          anchorMonth: interval === "monthly" || fortnightly ? null : Number(anchorMonth),
-          anchorDate: fortnightly ? anchorDate : null,
-        },
-        today,
-      )
-    : null;
+  // What the fields describe and what saving writes: lib/service-form.ts,
+  // where the rules for each interval are tested (WEB-29).
+  const form: ServiceForm = {
+    name,
+    aud,
+    usd,
+    interval,
+    dueDay,
+    anchorMonth,
+    anchorDate,
+    anchorTyping,
+    paidWith,
+  };
+  const rule = formRule(form);
+  const input = serviceFormInput(form, locale);
+  const valid = input !== null;
+  const preview = rule !== null ? nextDueDate(rule, today) : null;
 
   const monthNames = Array.from({ length: 12 }, (_, i) =>
     new Intl.DateTimeFormat(locale === "es" ? "es-AR" : "en-AU", {
@@ -124,36 +106,18 @@ export function ServiceDialog({
   // date under the rule it had, not today; out of it, the day is the
   // anchor's day, not whatever the day field held before.
   const changeInterval = (next: ServiceInterval) => {
-    if (next === "fortnightly" && !fortnightly && dayValid) {
-      setAnchorDate(
-        nextDueDate(
-          {
-            interval,
-            dueDay: day,
-            anchorMonth: interval === "monthly" ? null : Number(anchorMonth),
-          },
-          today,
-        ),
-      );
+    if (next === "fortnightly" && !fortnightly && rule !== null) {
+      setAnchorDate(nextDueDate(rule, today));
       setAnchorTyping(false);
-    } else if (next !== "fortnightly" && fortnightly && dayValid) {
-      setDueDay(String(day));
+    } else if (next !== "fortnightly" && fortnightly && rule !== null) {
+      setDueDay(String(rule.dueDay));
     }
     setInterval(next);
   };
 
   const submit = () => {
-    if (!valid) return;
-    onSave({
-      name: name.trim(),
-      amountAudCents: audCents,
-      amountUsdCents: usdCents,
-      interval,
-      dueDay: day,
-      anchorMonth: interval === "monthly" || fortnightly ? null : Number(anchorMonth),
-      anchorDate: fortnightly ? anchorDate : null,
-      paidWith,
-    });
+    if (input === null) return;
+    onSave(input);
   };
 
   const field =

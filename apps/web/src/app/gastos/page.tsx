@@ -496,6 +496,12 @@ export default function ExpensesPage() {
       }),
     );
     if (!ok) return;
+    // The bank charge that verified it goes back to pending, as when the
+    // verification is cleared: kept assigned, the USD stayed with a deleted
+    // expense until the sweep and could not verify the one entered again
+    // (2026-12-10 review, IOS-IMP-4). Not for one a rule filed: reopening
+    // that charge would have the rule file it straight back.
+    if (e.autoRuleId === null) reopenChargeBehind(e);
     write(deleteExpense(fb.db, household.id, e.id));
   };
 

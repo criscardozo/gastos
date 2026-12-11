@@ -26,8 +26,9 @@
 // taken in the last 24 hours (`pnpm backup`). It used to delete on the flag
 // alone, and `--help` ran the production read too.
 
-import { existsSync, readFileSync } from "node:fs";
 import { recentProductionBackup } from "./lib/backups.mjs";
+import { loadServiceAccount } from "./lib/credentials.mjs";
+import { loadProject } from "./lib/project.mjs";
 import { createInterface } from "node:readline";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,22 +37,13 @@ import { getFirestore } from "firebase-admin/firestore";
 import { ScriptError, run } from "./lib/errors.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PROJECT_ID = "qcris-gastos-diarios";
+// The project and the key come from the same place as every other script's
+// (scripts/project.json, lib/credentials.mjs). This file kept its own copy of
+// both, which is the duplication the lib exists to remove (2026-12-10 review,
+// INF-16).
+const project = loadProject({ required: ["projectId", "firebaseDir"] });
+const PROJECT_ID = project.config.projectId;
 const fix = process.argv.includes("--fix");
-
-function credentialsPath() {
-  const explicit = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  const fallback = join(repoRoot, "firebase", "service-account.json");
-  const path = explicit ?? (existsSync(fallback) ? fallback : null);
-  if (path === null) {
-    console.error(
-      "No service account key found. Set GOOGLE_APPLICATION_CREDENTIALS, or\n" +
-        "place the key at firebase/service-account.json (gitignored).",
-    );
-    process.exit(1);
-  }
-  return path;
-}
 
 /** `date + 1` as a calendar date, with no timezone anywhere near it. */
 function nextDay(date) {
@@ -94,14 +86,9 @@ async function main() {
   // else. Same defect the backup carried until today, and it matters more
   // here: with --fix this DELETES, and it deletes from production, which is
   // the only database it can reach.
-  const serviceAccount = JSON.parse(readFileSync(credentialsPath(), "utf8"));
-  if (serviceAccount.project_id !== PROJECT_ID) {
-    console.error(
-      `The service-account key is for "${serviceAccount.project_id}", not ` +
-        `"${PROJECT_ID}". Refusing${fix ? " — nothing was deleted." : "."}`,
-    );
-    process.exit(1);
-  }
+  // loadServiceAccount refuses a key for any other project, before anything
+  // is read — or, with --fix, deleted.
+  const serviceAccount = loadServiceAccount(project.dir("firebaseDir"), PROJECT_ID);
   initializeApp({
     credential: cert(serviceAccount),
     projectId: serviceAccount.project_id,

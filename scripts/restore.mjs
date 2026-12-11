@@ -29,6 +29,7 @@ import { createCodec } from "./lib/dump.mjs";
 import { emulatorHost, isLocal } from "./lib/emulator.mjs";
 import { ScriptError, run } from "./lib/errors.mjs";
 import { recentProductionBackup } from "./lib/backups.mjs";
+import { productionRestoreRefusal } from "./lib/restore-guard.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -86,53 +87,18 @@ async function main() {
   const emulator = process.env.FIRESTORE_EMULATOR_HOST;
 
   if (production) {
-    // The dump names the project it came from. Restoring one project's dump
-    // into another is never a thing anyone means to do, so it is refused
-    // rather than confirmed.
-    if (dump.project !== config.projectId) {
-      throw new ScriptError(
-        `This dump is from "${dump.project}", not "${config.projectId}". Refusing.`,
-      );
-    }
-    // And WHERE it was read from, which the check above cannot see: a
-    // project whose emulator runs under the production project id produces
-    // rehearsal dumps that pass it while holding seed data. Restoring one
-    // into production would not fail — it would succeed, and overwrite real
-    // data with a fixture. A dump with no `source` predates the field and is
-    // refused rather than assumed either way.
-    if (dump.source !== "production") {
-      throw new ScriptError(
-        dump.source === undefined
-          ? 'This dump has no "source" field, so it cannot be told apart from a\n' +
-            "  rehearsal. Open it, make sure it is real data, and add\n" +
-            '  "source": "production" by hand — or take a fresh backup.'
-          : `This dump was read from the ${dump.source}, not production. Refusing.`,
-      );
-    }
-    if (emulator !== undefined && emulator !== "") {
-      throw new ScriptError(
-        "FIRESTORE_EMULATOR_HOST is set and --production was passed. Pick one.",
-      );
-    }
-    // What is in production now goes to disk first, the same rule as
-    // check-periods --fix: a restore overwrites, and the state it overwrites
-    // is the one thing nobody can get back afterwards. Under an hour, and not
-    // the file being restored.
-    if (recentProductionBackup(join(repoRoot, "backups"), 3_600_000, { except: file }) === null) {
-      throw new ScriptError(
-        "--production overwrites production: take a backup of it first (pnpm backup).\n" +
-          "  No production backup under an hour old in backups/, other than the\n" +
-          "  file being restored. Nothing was written.",
-      );
-    }
-    // The confirmation is a person typing the project id. With no terminal
-    // there is no person, and the question used to sit there forever.
-    if (!process.stdin.isTTY) {
-      throw new ScriptError(
-        "--production asks for the project id typed, and stdin is not a terminal.\n" +
-          "  Run it from an interactive shell. Nothing was written.",
-      );
-    }
+    // The whole chain of refusals, in order, lives in lib/restore-guard.mjs
+    // where it is tested.
+    const refusal = productionRestoreRefusal({
+      dumpProject: dump.project,
+      dumpSource: dump.source,
+      projectId: config.projectId,
+      emulatorHost: emulator,
+      hasRecentBackup:
+        recentProductionBackup(join(repoRoot, "backups"), 3_600_000, { except: file }) !== null,
+      isTTY: process.stdin.isTTY === true,
+    });
+    if (refusal !== null) throw new ScriptError(refusal);
     const serviceAccount = loadServiceAccount(dir("firebaseDir"), config.projectId);
     await confirmProduction(file, dump, config.projectId);
     initializeApp({ credential: cert(serviceAccount), projectId: config.projectId });

@@ -305,6 +305,8 @@ targets:
         buildPhase: resources
       - path: ../../shared/service-due-vectors.json
         buildPhase: resources
+      - path: ../../shared/small-twin-vectors.json
+        buildPhase: resources
     settings:
       base:
         # Test bundles have no Info.plist of their own; codesigning requires one.

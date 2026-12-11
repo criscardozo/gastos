@@ -51,6 +51,22 @@ export interface DueRule {
 const FORTNIGHT_DAYS = 14;
 
 /**
+ * The fortnightly anchor, when there is a usable one. Without it the bill is
+ * read as monthly on its `dueDay` — what a client that predates fortnightly
+ * shows, what the web's converter already did, and now what both platforms'
+ * maths do (2026-12-10 review, DIV-4: Swift counted from today, so the bill
+ * read "due today" every day). The rules keep such a document from existing.
+ */
+function fortnightAnchor(rule: DueRule): string | null {
+  if (rule.interval !== "fortnightly") return null;
+  const anchor = rule.anchorDate ?? null;
+  if (anchor === null || !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(anchor)) {
+    return null;
+  }
+  return anchor;
+}
+
+/**
  * How many months apart two consecutive due dates are. A fortnightly bill
  * falls in every month, so for the month walk below it behaves as monthly.
  */
@@ -100,11 +116,11 @@ function isDueMonth(rule: DueRule, month: number): boolean {
  * already passed, the next one is exactly `step` months away.
  */
 export function nextDueDate(rule: DueRule, today: string): string {
-  if (rule.interval === "fortnightly") {
+  const anchor = fortnightAnchor(rule);
+  if (anchor !== null) {
     // The anchor is one due date of the cycle, not where it starts, so the
     // cycle runs backwards from it too: an anchor typed as "the next one,
     // in three weeks" still has a due date this week.
-    const anchor = rule.anchorDate ?? today;
     const offset = daysBetween(anchor, today);
     const ahead =
       ((-offset % FORTNIGHT_DAYS) + FORTNIGHT_DAYS) % FORTNIGHT_DAYS;
@@ -165,7 +181,7 @@ export function dueCountInMonth(
   year: number,
   month: number,
 ): number {
-  if (rule.interval !== "fortnightly") return isDueMonth(rule, month) ? 1 : 0;
+  if (fortnightAnchor(rule) === null) return isDueMonth(rule, month) ? 1 : 0;
   const first = `${year.toString().padStart(4, "0")}-${month
     .toString()
     .padStart(2, "0")}-01`;

@@ -41,67 +41,24 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
-# Force a patched postcss into Next's transitive tree (Next still pins an
-# affected 8.5.x). Build-time only — kept until Next ships the bump itself.
+# Only what still FORCES something. On 11/12/2026 (2026-12-10 review, INF-22)
+# twelve overrides came out — postcss, dompurify, fast-uri, qs, ws,
+# websocket-driver, cross-spawn, fast-xml-parser, hono, @hono/node-server,
+# re2js and vite. Each had been added for an advisory (the history is in git,
+# `git log -p pnpm-workspace.yaml`), and by then each parent's own range
+# already resolved to a patched release, so they were floors nobody stood on;
+# qs was worse, pushing express out of its own `~6.16.0`. Taking them out
+# moved two packages in the lockfile, both to releases with no advisory:
+# postcss to the 8.5.23 Next pins, and express's qs to 6.16.2. Add one back
+# when an advisory needs it, and say which.
 overrides:
-  postcss: ^8.5.18
-  # jspdf 4.2.1 (latest) pins dompurify 3.4.12, and <=3.4.12 has an XSS:
-  # removing an IN_PLACE hook leaves a detached subtree executable
-  # (GHSA-55q2-fjhq-7xh7). A patch bump upstream of a patch release, so the
-  # API is unchanged; dropped once jspdf ships it itself.
-  # Raised to ^3.5.0 on 11/12/2026: two more advisories (one high) below
-  # 3.5.0, and this one reaches the browser through the PDF export.
-  dompurify: ^3.5.0
-  # All dev-only, and all reached through firebase-tools / firebase-admin,
-  # which pin them transitively. Each is a patch or minor inside the same
-  # major, so the API is unchanged and the override goes away the moment the
-  # parent ships it itself.
-  #   fast-uri <3.1.6: SSRF and host confusion through IPv6 and percent-encoding
-  #     normalisation (4 advisories, all high).
-  #     Raised to <3.1.9 on 26/10/2026 for four more (two medium, two low).
-  #   qs <6.16.0: array-limit bypass, and a DoS through an attacker-controlled
-  #     isBuffer.
-  #   fast-xml-parser <5.10.1: repeated DOCTYPE declarations reset the entity
-  #     expansion limit. Raised to <5.12.0 on 20/11/2026: quadratic CPU on
-  #     unterminated stop-node tags (low).
-  #   hono <4.13.16 and @hono/node-server <2.1.6, added 20/11/2026: five hono
-  #     advisories (csrf, mount, css, RegExpRouter, form validator) and three
-  #     node-server ones (path parsing, serveStatic, WebSocket crash). Reached
-  #     through firebase-tools' MCP SDK, which this project never starts.
-  #   qs raised to <6.16.1 on 2/12/2026: stringify with arrayFormat 'comma'
-  #     throws on crafted input (medium).
-  #   ws <8.23.0 (high), websocket-driver <0.8.0 (critical) and cross-spawn
-  #     <7.1.0 (critical, Windows only), added 2/12/2026: a pong flood that
-  #     exhausts memory, message corruption in the frame parser, and command
-  #     injection through batch files. ws and websocket-driver are the
-  #     emulator's and firebase-tools' sockets; cross-spawn is how tooling
-  #     starts processes. websocket-driver crosses 0.7 -> 0.8, which is a
-  #     "major" under 0.x rules, but faye-websocket's own next release only
-  #     widens its range to >=0.8.0 with no code change around it.
-  fast-uri: ^3.1.9
-  qs: ^6.16.1
-  ws: ^8.23.0
   # tar 7.x (18 advisories, 2/12/2026, 17 of them fixed only in 8.0) — the
   # one override here that crosses a major, on Cristian's say-so (11/12/2026).
   # Safe because of where it is used: firebase-tools requires it only to pack
   # App Hosting and Functions deploys, which this project never does, and
   # node-gyp — whose own latest already asks ^8 — only to build re2.
   tar: ^8.0.2
-  websocket-driver: ^0.8.0
-  cross-spawn: ^7.1.0
-  fast-xml-parser: ^5.12.0
-  hono: ^4.13.16
-  '@hono/node-server': ^2.1.6
-  # re2js <2.8.7 (high): quadratic-time DoS in lookbehind matching. This one
-  # DOES ship to the browser — @firebase/firestore depends on it — so it is not
-  # dev-only like the block above. Added 20/11/2026; a minor inside the major,
-  # dropped once firebase pins a fixed one itself.
-  re2js: ^2.8.7
-  # vite <=7.3.6: five advisories (one high) in its dev server. It is vitest's
-  # peer, so `pnpm update vite` leaves the resolved 7.3.6 in place; vitest
-  # accepts any 7.x, and 7.3.7 is the patch. Never reaches the browser.
-  vite: ^7.3.7
-  # The ONE that reaches the browser: exceljs 4.4.0 pins uuid 8.3.2, which is
+  # The one that reaches the browser: exceljs 4.4.0 pins uuid 8.3.2, which is
   # missing a buffer bounds check in v3/v5/v6 when `buf` is passed. exceljs
   # does `const {v4} = require('uuid')` and calls it with no arguments, so the
   # vulnerable path is unreachable here — this is scoped to exceljs rather
@@ -111,9 +68,8 @@ overrides:
   exceljs>uuid: ^11.1.1
   # Three alerts are DISMISSED rather than overridden, on 6/9/2026. Each needs
   # a jump of one or two majors inside firebase-tools' or firebase-admin's own
-  # tree, which is the thing this block deliberately does not do — every
-  # override above is a patch or minor inside the same major, so the API is
-  # unchanged and it disappears when the parent ships it. Dragging a dependency
+  # tree, which this block avoids — tar is the one exception, decided by
+  # Cristian, and scoped to code this project never runs. Dragging a dependency
   # of a dependency across a major to silence a dev-only alert is the more
   # dangerous change, and it breaks `pnpm test:rules` and `pnpm backup` when it
   # goes wrong.

@@ -354,7 +354,8 @@ open Gastos.xcodeproj
   directly instead of depending on the app — the app embeds the watchOS app, so
   the old `-scheme Gastos` needed the watchOS platform installed to run a
   unit test. Use `-scheme Gastos` to build or run the app itself.
-  Everything that does run on Actions (`CI`, `Backup`) is Ubuntu.
+  Everything that runs on Actions here (`CI`) is Ubuntu; the weekly backup runs
+  in the private `my-apps-backups` repository, also on Ubuntu.
 - Signing: personal (free) team → 7-day certificate; re-run from Xcode weekly on each phone.
   This is the documented $0 path until the Apple Developer Program decision (PLAN Phase 5).
 - To point the app at the local emulator suite, set the `USE_FIREBASE_EMULATORS`

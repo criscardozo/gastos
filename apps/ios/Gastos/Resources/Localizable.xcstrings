@@ -290,40 +290,6 @@
         }
       }
     },
-    "bank.empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing pending"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay nada pendiente"
-          }
-        }
-      }
-    },
-    "bank.emptyFoot": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Every charge the bank reported is matched to its expense."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todos los cargos que informó el banco están asignados."
-          }
-        }
-      }
-    },
     "bank.fetchNow": {
       "extractionState": "manual",
       "localizations": {
@@ -337,23 +303,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Traer del banco"
-          }
-        }
-      }
-    },
-    "bank.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "They arrive by email and are compared against the expenses on screen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Llegan por email y se comparan con los gastos que tenés en pantalla."
           }
         }
       }
@@ -4583,23 +4532,6 @@
         }
       }
     },
-    "summary.betweenUs": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Between the two of you"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entre los dos"
-          }
-        }
-      }
-    },
     "summary.byCategory": {
       "extractionState": "stale",
       "localizations": {
@@ -5509,22 +5441,6 @@
         }
       }
     },
-    "recurring.awaiting": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "falta importe"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "amount missing"
-          }
-        }
-      }
-    },
     "recurring.promptFiled": {
       "localizations": {
         "es": {
@@ -5569,22 +5485,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Matches %d of the charges waiting"
-          }
-        }
-      }
-    },
-    "recurring.autoFrom": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo cargó la regla «%@»"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filed by the rule “%@”"
           }
         }
       }
@@ -5719,22 +5619,6 @@
         }
       }
     },
-    "bank.hide": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide"
-          }
-        }
-      }
-    },
     "bank.audFromRate": {
       "localizations": {
         "es": {
@@ -5747,38 +5631,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimated at the %@ rate learned from your already-verified expenses. Change it if that is not what it was."
-          }
-        }
-      }
-    },
-    "bank.review": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revisar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review"
-          }
-        }
-      }
-    },
-    "bank.showRest": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver los %d que faltan"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "See the other %d"
           }
         }
       }

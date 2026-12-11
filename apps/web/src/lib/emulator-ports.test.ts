@@ -120,9 +120,9 @@ const COPIES: readonly (readonly [string, string, (t: string) => void])[] = [
   [
     // The one that got missed first. No env override: the workflow starts the
     // emulator from the same firebase.json and then waits on literals.
-    "CI's wait-on",
+    "CI's port wait",
     ".github/workflows/ci.yml",
-    (t) => expect(t).toContain(`wait-on tcp:${AUTH} tcp:${FIRESTORE}`),
+    (t) => expect(t).toContain(`for port in ${AUTH} ${FIRESTORE}; do`),
   ],
   // The restore script left this list on 14/9/2026: it moved to the shared
   // kyber repo (back here in `scripts/` since 22/10/2026) and reads the port

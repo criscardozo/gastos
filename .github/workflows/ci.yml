@@ -6,9 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Ubuntu only, by design, and the design outlives its arithmetic. While this
-# repo is private a macOS runner bills at a 10x minute multiplier; a public one
-# bills nothing for standard runners at all. Neither number decides this: there
+# Ubuntu only, by design, and the design outlives its arithmetic. The repo is
+# public, so standard runners bill nothing; if it went private again, a macOS
+# runner would bill at a 10x minute multiplier. Neither number decides this: there
 # is no iOS job here and no iOS workflow anywhere because that app is built and
 # tested locally on a simulator before each change lands (see docs/setup.md),
 # and adding a non-Linux runner is a thing to ask about, not to conclude from a
@@ -16,11 +16,10 @@ on:
 
 # One run per branch, and the older one is cancelled.
 #
-# The three jobs below cost about 25 minutes of Linux between them, against an
-# allowance of 2,000 a month shared by every repo in the account. Without this,
-# pushing twice in a minute pays for both — and the first run became worthless
-# the moment the second started. Six pushes in one afternoon spent 7% of the
-# month before this was added.
+# Written when the repo was private and every minute came out of an allowance
+# shared by the whole account (six pushes in one afternoon spent 7% of it). It
+# is public now and the minutes are free, but a run made worthless by the next
+# push is still worth cancelling: it is a queue slot and a red X for nothing.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -123,7 +122,16 @@ jobs:
           # it by apps/web/src/lib/emulator-ports.test.ts. Waiting on the wrong
           # pair does not fail fast — it waits the full two minutes and then
           # says "Timed out", which is what a slow emulator looks like.
-          npx wait-on tcp:9390 tcp:8390 --timeout 120000
+          # A plain loop, not `npx wait-on`: that was the one download in
+          # this workflow outside the lockfile and pnpm's release-age
+          # quarantine, fetched fresh on every run (2026-12-10 review, INF-21).
+          for port in 9390 8390; do
+            for i in $(seq 1 120); do
+              (echo > /dev/tcp/127.0.0.1/$port) 2>/dev/null && break
+              sleep 1
+            done
+            (echo > /dev/tcp/127.0.0.1/$port) 2>/dev/null || { echo "port $port never opened"; exit 1; }
+          done
       - name: Run E2E
         run: pnpm --filter web test:e2e
 

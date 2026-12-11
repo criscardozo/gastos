@@ -366,3 +366,36 @@ I-UI-23; W-UI-26, 30; los vectores de IOS-DIV-3 y DIV-4.
 4. **Hoja de recurrentes (I-UI-24):** ¿sigue abriéndose sola en cualquier
    pantalla?
 5. **Qué tandas se hacen.**
+
+## 8. Qué se hizo (11/12/2026)
+
+Cristian, 11/12/2026: «hace todas las tandas», con estas respuestas a la
+sección 7: `tar` salta a la major 8; el backup local se saca («que solo quede
+en github»); los pesos siguen sin separador de miles; la hoja de recurrentes
+«ya no» se abre sola.
+
+"Con test" quiere decir que el test se vio fallar con el error puesto de nuevo
+donde se indica; los visuales se miraron en captura.
+
+| Tanda | Versión | Puntos |
+|---|---|---|
+| 1 | sin versión (`cf1baa3`) | OPS-1 (`pnpm emulators` y `pnpm deploy:rules` usan el firebase-tools del workspace), OPS-2 (`dompurify` ^3.5, `tar` ^8), OPS-3 (launchd fuera; el plist quedó en `~/.cache/gastos-ux/retired/`), OPS-5 |
+| 2 | v1.19.1 | INF-11 (vector nuevo, ingesta + iOS; visto fallar), INF-18 (test con UrlFetchApp falso; visto fallar), INF-19, IOS-21 (función pura + test), IOS-22 (`PeriodSelection` + tests), IOS-24 (vive en `App/`: solo compila), WEB-21 (E2E), SVC-1/2/3 (vectores; vistos fallar), W-UI-21/29/30 |
+| 3 | v1.19.2 + reglas desplegadas | IOS-23, IOS-25, IOS-27 (las dos plataformas; total menos excluidas), IOS-28, IOS-29, WEB-22 (test), WEB-25, WEB-26, WEB-33, INF-12 (test de reglas; visto fallar), INF-15 (tests), INF-17 (restore probado contra el emulador) |
+| 4 | v1.20.0 | I-UI-24 (chip "Recurrentes" en Gastos; mirado en el simulador), I-UI-21, I-UI-22, IOS-IMP-1, W-UI-22/24/25/27/28/31 (mirados en captura), WEB-30 |
+| 5 | v1.20.1 | INF-13, INF-14, INF-16 (`restore-guard` + tests; `check-periods` usa los helpers comunes), INF-20, INF-21, INF-22 (12 overrides fuera; lockfile: postcss 8.5.23, qs 6.16.2, sin advisories), INF-23, WEB-29 (`service-form.ts` + tests), WEB-32 (`winansi.ts` + test), WEB-34, IOS-IMP-2/3/4/6, I-UI-23, W-UI-26, DIV-3 (`small-twin-vectors.json`), DIV-4 (vector) |
+
+**No verificado en un dispositivo real:** IOS-23, IOS-24, IOS-25 e IOS-28
+dependen de tiempos de red o de una falla del servidor que el simulador no
+provoca; compilan y la lógica que se pudo sacar a `Core` tiene test. Las
+traducciones de las acciones de Atajos (I-UI-21) no se miraron con el
+teléfono en inglés.
+
+**Hay que pegar de nuevo el Apps Script** (`Code.gs` y `parse.js` cambiaron en
+la tanda 2): el latido muestra `version: "2026-12-11"` cuando está.
+
+Siguen abiertos, como el 2/12: tests de `run`/`runLocked` de la ingesta, la
+deriva de índices, e INF-7 (riesgo aceptado). WEB-27 (vectores del parseo de
+montos) no se hizo: el campo de iOS formatea mientras se escribe y no puede
+tomar un tercer decimal, así que no hay dos implementaciones de la misma
+regla que alinear; la web ahora rechaza lo que iOS no deja escribir.

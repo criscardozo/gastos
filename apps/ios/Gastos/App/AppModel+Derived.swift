@@ -119,17 +119,13 @@ extension AppModel {
 
     /// First and last day of the month containing `today`, in the household
     /// timezone — a month rarely lines up with a weekly/fortnightly period.
+    ///
+    /// `today` is already the household's day, so this is calendar arithmetic
+    /// with no timezone in it — PeriodLogic's, which the shared vectors cover.
+    /// It used to redo the same sum with a Calendar of its own (2026-12-10
+    /// review, IOS-IMP-2).
     var currentMonthRange: (start: CalendarDate, end: CalendarDate)? {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = householdTimeZone
-        let parts = today.raw.split(separator: "-")
-        guard parts.count == 3, let year = Int(parts[0]), let month = Int(parts[1]),
-              let first = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
-              let lastDay = calendar.range(of: .day, in: .month, for: first)?.count,
-              let start = CalendarDate(String(format: "%04d-%02d-01", year, month)),
-              let end = CalendarDate(String(format: "%04d-%02d-%02d", year, month, lastDay))
-        else { return nil }
-        return (start, end)
+        PeriodLogic.monthRange(containing: today)
     }
 
     /// True when the running period began before this month started, so part

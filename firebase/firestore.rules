@@ -3,159 +3,21 @@ rules_version = '2';
 // ===============================================================
 // Gastos — Firestore security rules
 // These rules ARE the security boundary: there is no backend.
-// Contract: shared/schema.md (any change there must be mirrored here).
-// ===============================================================
 //
-// Assumed data model
+// The data model lives in ONE place, shared/schema.md, and every rule below
+// says what it enforces next to where it enforces it. This header used to
+// describe the model as well, and it drifted: it still said bank charges were
+// keyed by Gmail message id and written only by the ingestion, and it knew
+// nothing of fortnightly services (2026-12-10 review, INF-13). A second copy
+// of the contract is a contract that can disagree with itself.
 //
-// Collection: users
-// Document ID: {uid} (Firebase Auth uid)
-// Fields:
-//   - displayName: string (required, 1..80)
-//   - householdId: string|null (optional; denormalized convenience — when set,
-//     the user must be a member of that household after this write)
-//   - language: "es"|"en"|null (optional)
-//   (displayCurrency and defaultEntryCurrency, from the dual-currency entry
-//   removed on 2026-08-03, were accepted until 2026-09-29 because the two
-//   production user docs still carried one of them. Both fields were deleted
-//   from those docs first, then from here — the other order would have made
-//   every later update of those docs fail.)
-//   - createdAt: timestamp (required, server time, immutable)
-//   - updatedAt: timestamp (required, server time)
-//
-// Collection: households
-// Document ID: random
-// Fields:
-//   - name: string (required, 1..60)
-//   - currency: string (required, ISO 4217 uppercase)
-//   - timezone: string (required, IANA, 1..60)
-//   - defaultBudget: map { amountCents: int>0, period: "weekly"|"fortnightly",
-//     anchorDate: "YYYY-MM-DD" } (required)
-//   - memberIds: list<string> (required, size 1..2 — HARD CAP OF 2)
-//   - memberProfiles: map<uid, {displayName: string 1..80, color: "#RRGGBB"}>
-//     (required, keys ⊆ memberIds semantics enforced per-branch)
-//   - categories: map<id, category> (required, ≤ 30 entries; entry shape is a
-//     client contract — map entries cannot be iterated in rules)
-//   - cards: map<last4, {kind: "debit"|"credit", brand?: "visa"|"mastercard"}>
-//     (optional, ≤ 6 entries) — which of the household's cards each of the
-//     bank's "finalizada en NNNN" charges came from, so a debit charge can be
-//     routed to expense verification and a credit one to a card statement. Same
-//     client-contract entry shape as categories, for the same reason
-//   - createdAt: timestamp (required, server time, immutable)
-//   - updatedAt: timestamp (required, server time)
-//
-// Subcollection: households/{id}/expenses
-// Document ID: random
-// Fields:
-//   - amountCents: int (required, 1..10_000_000)
-//   - categoryId: string (required, 1..40)
-//   - note: string (required, may be empty, ≤ 200)
-//   - date: "YYYY-MM-DD" string (required; household-timezone calendar date)
-//   - createdBy: uid string (required, = author on create, immutable)
-//   - createdAt: timestamp (required, server time, immutable)
-//   - updatedAt: timestamp (required, server time)
-//
-// Subcollection: households/{id}/bankCharges
-// Document ID: the Gmail message id of the bank's notification (so re-reading
-//   the same email can never create a second charge)
-// Fields (written ONLY by the Gmail ingestion service account, which is an IAM
-//   principal and therefore bypasses these rules — clients may read the charges
-//   and delete the ones they have dealt with, and nothing else):
-//   - usdCents: int (required, 1..10_000_000) — what the bank charged
-//   - date: "YYYY-MM-DD" (required) — the charge in the HOUSEHOLD timezone
-//   - merchant: string (required, may be empty, ≤ 120)
-//   - cardLast4: string (optional, 4 digits)
-//   - importedAt: timestamp (required)
-//
-// Subcollection: households/{id}/periodBudgets
-// Document ID: {startDate} ("YYYY-MM-DD") — idempotent materialization
-// Fields:
-//   - startDate: string (required, == doc ID, immutable)
-//   - endDate: string (required, "YYYY-MM-DD", > startDate, immutable)
-//   - period: "weekly"|"fortnightly" (required, immutable)
-//   - amountCents: int (required, 1..100_000_000) — the EFFECTIVE budget for
-//     the period, i.e. already including any carried-over leftover
-//   - source: "default"|"custom" (required)
-//   - rolloverCents: int (optional, signed) — how much of amountCents came
-//     from the previous period's leftover; display only
-//   - createdAt: timestamp (required, server time, immutable)
-//   - updatedAt: timestamp (required, server time)
-//   Deletes are denied for any period that carries `confirmedAt`: a settled
-//   period is an immutable historical record. An UNCONFIRMED one may be
-//   dropped, which the stretch below needs.
-//   startDate never moves. endDate moves in exactly THREE cases: forward, the
-//   week under way stretched into a fortnight (weekly → fortnightly, amount
-//   only growing); forward, a plain stretch to a chosen date that buys days
-//   without touching the amount — used to move which weekday the budget starts
-//   on; and BACK, to yesterday, when the next period is started early, in the
-//   same batch that creates it from today. See the update rule.
-//
-// Subcollection: households/{id}/services
-// Document ID: random
-// A recurring bill. Standalone: nothing sums these against the budget.
-// Fields:
-//   - name: string (required, 1..80)
-//   - amountAudCents: int (optional, 1..10_000_000)
-//   - amountUsdCents: int (optional, 1..10_000_000)
-//     — at least ONE of the two is required; the USD figure is typed here (the
-//       provider bills in it), it is not a conversion of the AUD one
-//   - interval: "monthly"|"bimonthly"|"quarterly"|"biannual"|"yearly" (required)
-//   - dueDay: int (required, 1..31) — day of the month it falls due
-//   - anchorMonth: int (1..12) — which month the cycle lands on; REQUIRED unless
-//     interval is "monthly", and forbidden when it is (every month is a due
-//     month, so there is nothing left to anchor)
-//   - paidWith: "debit"|"credit" (required)
-//   - createdBy: uid string (required, = author on create, immutable)
-//   - createdAt: timestamp (required, server time, immutable)
-//   - updatedAt: timestamp (required, server time)
-//
-// Subcollection: households/{id}/cardStatements
-// Document ID: {closingDate} ("YYYY-MM-DD") — idempotent, like periodBudgets.
-// The OPEN statement is just the one with the greatest closingDate; there is no
-// status field, so "close this one and open the next" is a single create and two
-// clients cannot disagree about which is current.
-// Fields:
-//   - startDate: string (required, "YYYY-MM-DD", ≤ closingDate, immutable)
-//   - closingDate: string (required, == doc ID, immutable by construction)
-//   - dueDate: string (required, "YYYY-MM-DD", > closingDate)
-//   - createdAt: timestamp (required, server time, immutable)
-//   - updatedAt: timestamp (required, server time)
-//   Deletes ARE allowed: a statement opened with the wrong dates has to be
-//   undoable, and no charge points at it to be orphaned.
-//
-// Subcollection: households/{id}/cardCharges
-// Document ID: random
-// A purchase on a credit card, ALWAYS in USD (the card's billing currency).
-// Belongs to the statement whose [startDate, closingDate] contains its date —
-// it stores no statement id, exactly as an expense stores no period id.
-// Fields:
-//   - date: "YYYY-MM-DD" string (required; household-timezone calendar date)
-//   - detail: string (required, may be empty, ≤ 200)
-//   - card: "visa"|"mastercard" (required)
-//   - usdCents: int (required, 1..10_000_000)
-//   - digital: bool (optional; a digital service from abroad, which the bank
-//     taxes with IIBB + IVA RG 4240 on top of RG 5617. ABSENT MEANS FALSE —
-//     the bank treats almost nothing as one. See apps/web/src/lib/card-taxes.ts)
-//   - verified: bool (optional; somebody checked this line against the paper
-//     statement. ABSENT MEANS FALSE: an unchecked charge must never claim to
-//     have been checked)
-//   - createdBy: uid string (required, = author on create, immutable)
-//   - createdAt: timestamp (required, server time, immutable)
-//   - updatedAt: timestamp (required, server time)
-//
-// Collection: invites
-// Document ID: {code} — the code IS the capability (≥ 10 chars, crypto-random,
-//   `list` denied so codes cannot be enumerated)
-// Fields:
-//   - householdId: string (required; creator must be a member)
-//   - createdBy: uid string (required, = author)
-//   - createdAt: timestamp (required, server time)
-//
-// Join flow: joiner `get`s invites/{code} → self-add update on the household
-// touching ONLY memberIds (+ own memberProfiles entry + updatedAt), adding
-// ONLY themselves, ONLY while memberIds.size() < 2. Knowing the household ID
-// is treated as capability-equivalent to knowing the invite code (household
-// IDs are random and never listable).
+// The one thing worth saying up front, because no single rule shows it — the
+// join flow: the joiner `get`s invites/{code} (the code IS the capability:
+// crypto-random, `list` denied), then makes a self-add update on the
+// household touching ONLY memberIds (+ its own memberProfiles entry +
+// updatedAt), adding ONLY itself, ONLY while memberIds.size() < 2. Knowing a
+// household ID is treated as capability-equivalent to knowing the invite code:
+// household IDs are random and never listable.
 // ===============================================================
 
 service cloud.firestore {

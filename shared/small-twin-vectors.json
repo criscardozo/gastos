@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "comment": "Three small rules implemented twice with separate tests and, until 2026-12-11, no shared cases (2026-12-10 review, DIV-3). They agreed; these keep them agreeing. TS: apps/web/src/lib/period-gate.ts, period-source.ts, ledger-signature.ts. Swift: apps/ios/Gastos/Core/PeriodGate.swift, PeriodSource.swift, LedgerSignature.swift.",
+  "periodGate": {
+    "comment": "May an expense be added? Refused only while somebody deferred the UNCONFIRMED period under way — keyed on the decision, not on 'unconfirmed', which a new household always is.",
+    "cases": [
+      { "name": "a new household's unconfirmed first period, nothing deferred", "currentPeriod": { "startDate": "2026-12-05", "confirmed": false }, "deferredStart": null, "canAdd": true },
+      { "name": "deferred the period under way", "currentPeriod": { "startDate": "2026-12-05", "confirmed": false }, "deferredStart": "2026-12-05", "canAdd": false },
+      { "name": "deferred, then started: the block does not outlive the decision", "currentPeriod": { "startDate": "2026-12-05", "confirmed": true }, "deferredStart": "2026-12-05", "canAdd": true },
+      { "name": "deferred an earlier period", "currentPeriod": { "startDate": "2026-12-12", "confirmed": false }, "deferredStart": "2026-12-05", "canAdd": true },
+      { "name": "no period at all", "currentPeriod": null, "deferredStart": "2026-12-05", "canAdd": true }
+    ]
+  },
+  "periodSource": {
+    "comment": "The 'Ajustado' badge keys on the NUMBER: the usual figure is 'default' however it was written.",
+    "cases": [
+      { "name": "the usual figure", "amountCents": 17000, "defaultAmountCents": 17000, "expected": "default" },
+      { "name": "with a leftover carried", "amountCents": 110000, "defaultAmountCents": 90000, "expected": "custom" },
+      { "name": "set by hand", "amountCents": 25000, "defaultAmountCents": 17000, "expected": "custom" }
+    ]
+  },
+  "ledgerSignature": {
+    "comment": "id:amountCents:date:categoryId per expense, sorted, joined by '|'. Same figures in another order sign the same; any figure that changes the month's sum signs differently.",
+    "cases": [
+      {
+        "name": "sorted, so delivery order is not a change",
+        "expenses": [
+          { "id": "b", "amountCents": 500, "date": "2026-12-02", "categoryId": "coffee" },
+          { "id": "a", "amountCents": 1200, "date": "2026-12-01", "categoryId": "groceries" }
+        ],
+        "expected": "a:1200:2026-12-01:groceries|b:500:2026-12-02:coffee"
+      },
+      { "name": "nothing at all", "expenses": [], "expected": "" }
+    ]
+  }
+}

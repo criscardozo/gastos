@@ -113,6 +113,25 @@
         },
         "today": "2026-03-01",
         "expected": "2026-03-06"
+      },
+      {
+        "name": "fortnightly with no usable anchor falls back to monthly on dueDay, as a client that predates fortnightly reads it",
+        "rule": {
+          "interval": "fortnightly",
+          "dueDay": 7,
+          "anchorDate": "not-a-date"
+        },
+        "today": "2026-12-10",
+        "expected": "2027-01-07"
+      },
+      {
+        "name": "and with no anchor at all",
+        "rule": {
+          "interval": "fortnightly",
+          "dueDay": 12
+        },
+        "today": "2026-12-10",
+        "expected": "2026-12-12"
       }
     ]
   },
@@ -190,6 +209,17 @@
         "year": 2026,
         "month": 11,
         "expected": 2
+      },
+      {
+        "name": "fortnightly with no usable anchor is due once a month, like monthly",
+        "rule": {
+          "interval": "fortnightly",
+          "dueDay": 7,
+          "anchorDate": "2026-13-40"
+        },
+        "year": 2026,
+        "month": 12,
+        "expected": 1
       }
     ]
   },

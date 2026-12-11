@@ -81,12 +81,21 @@ enum ServiceLogic {
     /// Walks forward month by month rather than doing modular arithmetic in one
     /// shot, because the clamping makes the answer depend on each candidate
     /// month's length.
+    /// The fortnightly anchor, when there is a usable one. Without it the bill
+    /// is read as monthly on its `dueDay`, as the web reads it and as a client
+    /// that predates fortnightly does. It used to count from TODAY, so such a
+    /// bill read "due today" every day (2026-12-10 review, DIV-4). The rules
+    /// keep such a document from existing; this is the defensive half.
+    private static func fortnightAnchor(_ rule: DueRule) -> CalendarDate? {
+        guard rule.interval == .fortnightly else { return nil }
+        return rule.anchorDate.flatMap(CalendarDate.init)
+    }
+
     static func nextDueDate(_ rule: DueRule, today: CalendarDate) -> CalendarDate {
-        if rule.interval == .fortnightly {
+        if let anchor = fortnightAnchor(rule) {
             // The anchor is one due date of the cycle, not where it starts, so
             // the cycle runs backwards from it too: an anchor typed as "the
             // next one, in three weeks" still has a due date this week.
-            let anchor = rule.anchorDate.flatMap(CalendarDate.init) ?? today
             let offset = PeriodLogic.daysBetween(anchor, today)
             let ahead = ((-offset % fortnightDays) + fortnightDays) % fortnightDays
             return PeriodLogic.addDays(today, ahead)
@@ -114,7 +123,7 @@ enum ServiceLogic {
     /// month intervals, 2 or 3 for a fortnightly bill. The year matters only
     /// for the fortnightly one, whose dates do not repeat year to year.
     static func dueCountInMonth(_ rule: DueRule, year: Int, month: Int) -> Int {
-        guard rule.interval == .fortnightly else {
+        guard fortnightAnchor(rule) != nil else {
             return isDueInMonth(rule, month: month) ? 1 : 0
         }
         let first = CalendarDate(String(format: "%04d-%02d-01", year, month))!

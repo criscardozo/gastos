@@ -390,8 +390,8 @@ private struct ServiceRow: View {
 @MainActor
 @Observable
 final class ServicesStore {
-    private(set) var services: [ServiceDoc] = []
-    private(set) var monthExpenses: [Expense] = []
+    private(set) var services: [ServiceDoc] = [] { didSet { recompute() } }
+    private(set) var monthExpenses: [Expense] = [] { didSet { recompute() } }
     private(set) var loading = true
     /// The register could not be read: not the same as an empty one.
     private(set) var servicesFailed = false
@@ -413,12 +413,15 @@ final class ServicesStore {
     private var year = 2026
     private var month = 1
 
-    var statuses: [String: ServiceStatus] {
-        ServiceLogic.statuses(services: services, expenses: monthExpenses, year: year, month: month)
-    }
+    /// Worked out once per change, not per read: the view reads `statuses`
+    /// for every row and again for the totals, and each read redid the whole
+    /// match of expenses to services (2026-12-10 review, IOS-IMP-3).
+    private(set) var statuses: [String: ServiceStatus] = [:]
+    private(set) var totals = ServiceMonthTotals()
 
-    var totals: ServiceMonthTotals {
-        ServiceLogic.monthTotals(services: services, statuses: statuses)
+    private func recompute() {
+        statuses = ServiceLogic.statuses(services: services, expenses: monthExpenses, year: year, month: month)
+        totals = ServiceLogic.monthTotals(services: services, statuses: statuses)
     }
 
     func sorted(today: CalendarDate) -> [ServiceDoc] {
@@ -429,6 +432,7 @@ final class ServicesStore {
         guard let householdId, serviceListener == nil else { return }
         year = Int(today.raw.prefix(4)) ?? year
         month = Int(today.raw.dropFirst(5).prefix(2)) ?? 1
+        recompute()
         let previous = ServicePayments.previousMonth(today: today)
         Task { [weak self] in
             do {

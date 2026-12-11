@@ -69,7 +69,9 @@ export function RecurringRulesCard({
 
   const label = (id: string) => {
     const def = household.categories[id];
-    if (def === undefined) return id;
+    // A category since deleted reads as the app says it everywhere else,
+    // never as its raw id (2026-12-10 review, W-UI-26).
+    if (def === undefined) return tCat("deleted");
     return def.key !== undefined ? tCat(def.key) : def.name;
   };
 

@@ -6,9 +6,11 @@
 // top-level `import ... from "jspdf"`.
 //
 // The document uses jsPDF's built-in Helvetica (WinAnsi / Latin-1), which
-// covers Spanish accents, "ñ" and "$", so no font embedding is needed.
+// covers Spanish accents, "ñ" and "$", so no font embedding is needed; what
+// it cannot draw (emoji, arrows) is mapped or dropped by winansi.ts.
 
 import { formatCents, formatUsd } from "../money";
+import { winAnsiText } from "./winansi";
 
 export interface PdfExpenseRow {
   date: string;
@@ -124,7 +126,7 @@ export async function exportExpensesPdf(opts: PdfExportOptions): Promise<void> {
   doc.setTextColor(...INK);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
-  doc.text(opts.householdName, MARGIN, HEADER_H + 28);
+  doc.text(winAnsiText(opts.householdName), MARGIN, HEADER_H + 28);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(...MUTED);
@@ -236,9 +238,11 @@ export async function exportExpensesPdf(opts: PdfExportOptions): Promise<void> {
 // jsPDF has no ellipsis helper; trim a string to fit a column width in pt.
 function fit(
   doc: { getTextWidth: (s: string) => number },
-  text: string,
+  raw: string,
   maxWidth: number,
 ): string {
+  // Only what Helvetica can draw (WEB-32): see winansi.ts.
+  const text = winAnsiText(raw);
   if (text === "" || doc.getTextWidth(text) <= maxWidth) return text;
   let out = text;
   while (out.length > 1 && doc.getTextWidth(out + "…") > maxWidth) {

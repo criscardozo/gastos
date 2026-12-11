@@ -1291,6 +1291,13 @@ final class AppModel {
 
     func deleteExpense(id: String) {
         guard let householdId = attachedHouseholdId else { return }
+        // The bank charge that verified it goes back to pending, as when the
+        // verification is cleared (2026-12-10 review, IOS-IMP-4). Not for one
+        // a rule filed: the rule would file that charge straight back.
+        let expense = (currentExpenses + viewedExpenses).map(\.expense).first { $0.id == id }
+        if expense?.autoRuleId == nil {
+            reopenChargeBehind(expenseId: id, newUsdCents: nil)
+        }
         firestore.deleteExpense(householdId: householdId, expenseId: id)
         loadPastTotals(refreshAll: true)  // the expense may belong to a past period
     }
@@ -1462,7 +1469,14 @@ final class AppModel {
         // The watch also learns which categories are archived: it carries its
         // own list (the seed categories) and would go on offering one the
         // household archived, which the rules then refuse.
-        let archivedIds = household.categories.filter { $0.value.isArchived }.map(\.key).sorted()
+        // Deleted counts too: the watch's list is the seed categories, so one
+        // the household deleted was still offered, and the rules accepted the
+        // write into a category that no longer exists — it landed as "Otros"
+        // (2026-12-10 review, IOS-IMP-6).
+        let deletedSeedIds = SeedCategories.all.map(\.id).filter { household.categories[$0] == nil }
+        let archivedIds = Array(Set(
+            household.categories.filter { $0.value.isArchived }.map(\.key) + deletedSeedIds
+        )).sorted()
         if var last = lastPublishedSnapshot {
             last.updatedAtEpoch = snapshot.updatedAtEpoch
             if last == snapshot && archivedIds == lastPublishedArchivedIds { return }

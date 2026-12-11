@@ -549,8 +549,14 @@ the right statement by itself, and a statement created or deleted later cannot
 leave a charge pointing at nothing. Queries are the same lexicographic string
 range, which is why the zero-padded format is mandatory here too.
 
-Unrelated to `bankCharges`: that collection is the bank's own emails, imported to
-verify AUD expenses. These are typed by hand and never matched against anything.
+How they relate to `bankCharges`: a card charge is either typed by hand, or
+made from a bank charge of a credit card — Tarjetas' "Agregar", which creates
+the card charge and stamps the bank charge as dealt with in the same batch (see
+"How a charge leaves" under `bankCharges`). Nothing links the two afterwards:
+the card charge keeps no charge id, and nothing matches card charges against
+anything later. (This paragraph said "unrelated … never matched" until
+2026-12-11, which the bankCharges section had contradicted since Tarjetas
+gained its bank panel — 2026-12-10 review, INF-14.)
 
 ### `invites/{code}`
 
