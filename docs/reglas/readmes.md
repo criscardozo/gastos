@@ -26,7 +26,10 @@ todos sus proyectos.
 
 Se pueden agregar secciones; no se cambia el orden.
 
-**El banner y los íconos se generan, no se dibujan.** El generador importa la
-marca del mismo archivo que usa la app (`docs/design/app-icon/build-icon.py`),
-así que un cambio de marca no deja copias viejas. La `src` es una ruta relativa
+**El banner y los íconos se generan, no se dibujan.** En `docs/design/app-icon/`:
+`draw-source.py` dibuja la marca, `build-icon.py` saca de ahí todos los íconos
+y `build-banner.py` el banner, que importa la marca del mismo archivo y escribe
+`docs/assets/banner.*` él mismo. Al cambiar la marca se corren los tres, en ese
+orden; el banner estuvo dos marcas atrasado (hasta el 28/12/2026) porque su
+generador había dejado de correr y nadie lo notó. La `src` es una ruta relativa
 a un archivo commiteado, nunca una URL raw.

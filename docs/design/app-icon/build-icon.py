@@ -11,21 +11,19 @@ were hand-made separately once and quietly kept an old drawing for three weeks
 after the mark was fixed, because nothing tied them to it. One generator, one
 command, no drift.
 
-The drawings (`icon-light.svg`, `icon-dark.svg`) are the designed artwork,
-kept verbatim on a 512 grid: a rounded field, the budget gauge, and the house
-with the heart. Nothing here redraws them. What this adds is only placement:
+The drawings (`icon-light.svg`, `icon-dark.svg`) are written by
+draw-source.py, which is where the mark itself is described: a house with a
+peso sign cut into it, centred on a 512 grid. Nothing here redraws them or
+moves them; what this adds is only what each destination needs:
 
-- **Centring.** The art sits 40 units above the canvas centre in the source
-  (gauge top 83, house floor 350), which left a band of empty field under the
-  house. Every output moves it down by SHIFT, a touch short of geometric
-  centre because a shape that is heavier at the top reads as low when it is
-  centred exactly.
 - **Full bleed for Apple.** iOS and watchOS want a square with NO alpha and no
   corners of their own: the system applies the mask, and an icon carrying its
-  own rounding gets rounded twice. So the field's `rx` and the light field's
-  hairline edge are dropped there and kept everywhere the tile is shown as is.
+  own rounding gets rounded twice. So the field's `rx` is dropped there and
+  kept everywhere the tile is shown as is.
 - **Safe areas.** The watch crops to a circle and a maskable web icon to an
-  80% circle, so the art is scaled in for those two.
+  80% circle. The house reaches REACH from the centre, inside both, so neither
+  needs the art scaled in — which the previous mark, a gauge spanning the
+  whole tile, did.
 """
 import json
 import re
@@ -37,8 +35,10 @@ HERE = Path(__file__).parent
 OUT = HERE / "out"
 REPO = HERE.resolve().parents[2]
 
-# Downward nudge of the art, in 512 units. Exact centring would be 39.5.
-SHIFT = 32
+# No nudge: draw-source.py centres the art on the canvas. The previous drawing
+# sat 40 units high in its source and was moved down here; the constant stays
+# so a future drawing that needs one has an obvious place for it.
+SHIFT = 0
 
 
 def load(theme: str) -> tuple[str, str, str]:
@@ -102,9 +102,13 @@ def favicon_svg() -> str:
     )
 
 
-# The farthest point of the art from the canvas centre, once shifted: the
-# gauge's outer tip at (36, 335 + SHIFT) — sqrt(220² + 111²) ≈ 246.
-REACH = 246.4
+# The farthest point of the art from the canvas centre: the house's rounded
+# bottom corners. Kept equal to draw-source.py's REACH by hand — that file
+# cannot be imported under this name — and asserted against the safe areas.
+REACH = 160.0
+WATCH_RADIUS = 256.0  # watchOS crops to the inscribed circle
+MASKABLE_RADIUS = 204.8  # a maskable icon's safe zone: 80% of the canvas
+assert REACH < MASKABLE_RADIUS < WATCH_RADIUS, "the art no longer fits its safe areas"
 
 VARIANTS = {
     # The tile as designed: web "any" icons, the favicon, the repo's icon.png.
@@ -113,11 +117,10 @@ VARIANTS = {
     # iOS, light and dark appearance, and the apple-touch icon.
     "bleed-light": lambda: document(bleed("light")),
     "bleed-dark": lambda: document(bleed("dark")),
-    # watchOS crops to the inscribed circle (radius 256); 0.92 leaves the
-    # gauge's tips ~30 units clear of it instead of ~10.
-    "watch": lambda: document(bleed("light", scale=0.92)),
-    # Maskable web icon: the whole art inside the 80% safe circle (204.8).
-    "maskable": lambda: document(bleed("light", scale=round(200 / REACH, 3))),
+    # watchOS crops to the inscribed circle; the house is ~96 units clear of it.
+    "watch": lambda: document(bleed("light")),
+    # Maskable web icon: the house is ~45 units inside the 80% safe circle.
+    "maskable": lambda: document(bleed("light")),
 }
 
 # variant -> [(size, path relative to the repo root), ...]

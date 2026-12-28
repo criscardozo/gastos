@@ -1,183 +1,118 @@
 #!/usr/bin/env python3
 """Draw the README banner from the SAME mark the app ships.
 
-Run:  python3 docs/design/app-icon/build-banner.py [variant ...]
-Needs `rsvg-convert` (brew install librsvg). Writes into ./out/.
+Run:  python3 docs/design/app-icon/build-banner.py
+Needs `rsvg-convert` (brew install librsvg) and `fonttools`. WRITES
+docs/assets/banner.svg and banner.png, the files the README shows.
 
-The mark is imported from build-icon.py rather than redrawn. That script exists
-because the web PNGs were once made separately and kept a stale snout for three
-weeks; a banner traced by hand would be the same defect with a new file name.
+The mark is imported from draw-source.py rather than redrawn. That is the
+whole reason this script exists, and the reason it was rewritten on
+28/12/2026: the previous version imported names that an older build-icon.py
+had, stopped running when that file changed, and the README went on showing
+a piggy bank two marks out of date — with nothing failing, because a banner
+nobody regenerates never fails. It also wrote only into ./out/, so shipping
+it was a copy by hand. Now it writes the shipped files itself.
 
 The wordmark is Outfit — the app's own typeface, loaded from the repo copy the
-iOS target bundles, so the banner cannot drift from what the app renders either.
-It is converted to paths at build time: an SVG on GitHub is served as an image
-and never loads a webfont, so text that stays text renders in whatever the
-viewer happens to have.
+iOS target bundles — converted to paths: an SVG on GitHub is served as an
+image and never loads a webfont, so text that stays text renders in whatever
+the viewer happens to have.
 """
-
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from build_icon import CONTENT, CORAL, CORAL_DEEP, CREAM, INK, mark  # noqa: E402
+# Loading draw-source.py by path would leave a __pycache__ beside the drawings.
+sys.dont_write_bytecode = True
 
-OUT = Path(__file__).parent / "out"
-FONT = Path(__file__).parents[3] / "apps/ios/Gastos/Resources/Fonts/Outfit-Variable.ttf"
+HERE = Path(__file__).parent
+REPO = HERE.resolve().parents[2]
+ASSETS = REPO / "docs/assets"
 
-H = 256  # banner height; the mark is inset from it
-PAD = 34
+# draw-source.py has a hyphen in its name, so it is loaded by path.
+_spec = importlib.util.spec_from_file_location("draw_source", HERE / "draw-source.py")
+mark = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mark)
+
+CORAL_DEEP = "#E8492A"  # the foot of the banner's gradient
+H = 256  # banner height
+PAD = 34  # the same inset on every side of the mark, and after the word
+WORD_SIZE = 132
+WORD_WEIGHT = 600  # the weight the app sets its titles in
+PNG_HEIGHT = 320  # 2x of the 160 a 360-wide README image needs, with room
 
 
-def wordmark(text: str, fill: str, size: float, x: float, y: float) -> str:
-    """`text` as filled paths, so no font has to exist where it is viewed."""
+def wordmark(text: str, fill: str, x: float, baseline: float) -> tuple[str, float]:
+    """`text` as filled paths, and how wide it came out."""
     from fontTools.pens.svgPathPen import SVGPathPen
     from fontTools.ttLib import TTFont
+    from fontTools.varLib.instancer import instantiateVariableFont
 
-    font = TTFont(FONT, fontNumber=0)
-    # The variable font's default instance is Thin; the app uses the 600 cut.
-    if "fvar" in font:
-        from fontTools.varLib.instancer import instantiateVariableFont
-
-        font = instantiateVariableFont(font, {"wght": 600}, inplace=False)
+    font = instantiateVariableFont(TTFont(mark.FONT), {"wght": WORD_WEIGHT}, inplace=False)
     glyphs = font.getGlyphSet()
     cmap = font.getBestCmap()
-    upem = font["head"].unitsPerEm
-    s = size / upem
+    s = WORD_SIZE / font["head"].unitsPerEm
     out, pen_x = [], 0.0
     for ch in text:
-        name = cmap.get(ord(ch))
-        if name is None:
-            continue
-        pen = SVGPathPen(glyphs)
-        glyphs[name].draw(pen)
-        d = pen.getCommands()
-        if d:
+        glyph = glyphs[cmap[ord(ch)]]
+        pen = SVGPathPen(glyphs, ntos=lambda v: f"{v:.1f}".rstrip("0").rstrip("."))
+        glyph.draw(pen)
+        if pen.getCommands():
             out.append(
-                f'<path d="{d}" fill="{fill}" '
-                f'transform="translate({x + pen_x * s:.2f} {y:.2f}) scale({s:.5f} {-s:.5f})"/>'
+                f'<path d="{pen.getCommands()}" fill="{fill}" '
+                f'transform="translate({x + pen_x * s:.2f} {baseline:.2f}) scale({s:.5f} {-s:.5f})"/>'
             )
-        pen_x += glyphs[name].width
+        pen_x += glyph.width
     return "\n  ".join(out), pen_x * s
 
 
-def ink_box() -> dict:
-    """Where the mark's INK actually falls on the 96 grid, measured.
-
-    `CONTENT` in build-icon.py is the mark's geometry — "tail to snout" — and
-    the tail is a 4.2-wide stroke with round caps, so the drawing reaches about
-    five units further left than the box says. Laying out from `CONTENT` gave a
-    left inset of 27px against 47 top and bottom: tight on one side, and for a
-    reason nothing in the numbers showed.
-    """
-    import tempfile
-
-    s = 8.1
-    svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" '
-        f'viewBox="0 0 1024 1024">{mark(CREAM, CORAL, s)}</svg>'
-    )
-    with tempfile.TemporaryDirectory() as d:
-        Path(d, "m.svg").write_text(svg)
-        subprocess.run(
-            ["rsvg-convert", "-w", "1024", f"{d}/m.svg", "-o", f"{d}/m.png"], check=True
-        )
-        px = subprocess.run(
-            ["magick", f"{d}/m.png", "-trim", "-format", "%[fx:page.x] %w %[fx:page.y] %h", "info:"],
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.split()
-    x, w, y, h = (float(v) for v in px)
-    cx = (CONTENT["x0"] + CONTENT["x1"]) / 2
-    cy = (CONTENT["y0"] + CONTENT["y1"]) / 2
-    # `mark` puts the CONTENT centre at 512,512 and scales by `s`; invert that.
-    return {
-        "x0": cx + (x - 512) / s,
-        "x1": cx + (x + w - 512) / s,
-        "y0": cy + (y - 512) / s,
-        "y1": cy + (y + h - 512) / s,
-    }
-
-
-def banner(variant: str) -> str:
-    """Three shapes, one mark. See the README of this directory for the choice."""
-    # Every inset is stated, not inherited, and measured rather than assumed.
-    ink = ink_box()
-    box = H - 2 * PAD
-    cw = ink["x1"] - ink["x0"]
-    ch = ink["y1"] - ink["y0"]
-    scale = min(box / ch, box / cw)
-    mw = cw * scale
-    # `mark` centres its CONTENT box on 512,512; the ink's centre sits elsewhere,
-    # so the offset between the two is what has to be taken out.
-    cx = (CONTENT["x0"] + CONTENT["x1"]) / 2
-    cy = (CONTENT["y0"] + CONTENT["y1"]) / 2
-    drift_x = ((ink["x0"] + ink["x1"]) / 2 - cx) * scale
-    drift_y = ((ink["y0"] + ink["y1"]) / 2 - cy) * scale
+def banner() -> str:
+    # The house's bounding box on the mark's 512 grid: centred, 318 x 263
+    # (draw-source.py). Scaled to the banner's height less its insets.
+    house_w, house_h = 318.0, 263.0
+    scale = (H - 2 * PAD) / house_h
+    mark_w = house_w * scale
     place = (
-        f"translate({PAD + mw / 2 - 512 - drift_x:.2f} {H / 2 - 512 - drift_y:.2f})"
+        f"translate({PAD + mark_w / 2:.2f} {H / 2:.2f}) scale({scale:.4f}) "
+        f"translate({-mark.CENTRE} {-mark.CENTRE})"
     )
-    tile = f'<g transform="{place}">{mark(*MARKS[variant], scale)}</g>'
-    GAP = PAD  # between mark and word, same as the edges
-
-    text_x = PAD + mw + GAP
-    baseline = H / 2 + 46
-
-    if variant == "a":  # coral field, cream mark and word — the app icon, widened
-        text, w = wordmark("Gastos", CREAM, 132, text_x, baseline)
-        total = text_x + w + PAD
-        return _svg(
-            total,
-            f'<rect width="{total}" height="{H}" rx="{H / 5:.0f}" fill="url(#bg)"/>',
-            tile + "\n  " + text,
-            bg=(CORAL, CORAL_DEEP),
-        )
-
-    if variant == "b":  # transparent field, coral mark, ink word
-        text, w = wordmark("Gastos", INK, 132, text_x, baseline)
-        return _svg(text_x + w, "", tile + "\n  " + text, bg=None)
-
-    # "c": rounded coral tile beside an ink word, on nothing
-    text, w = wordmark("Gastos", INK, 132, text_x, baseline)
-    tile_bg = f'<rect width="{H}" height="{H}" rx="{H * 0.2237:.1f}" fill="url(#bg)"/>'
-    return _svg(text_x + w, "", tile_bg + "\n  " + tile + "\n  " + text, bg=(CORAL, CORAL_DEEP))
-
-
-MARKS = {
-    "a": (CREAM, CORAL),
-    "b": (CORAL, CREAM),
-    "c": (CREAM, CORAL),
-}
-
-
-def _svg(width: float, field: str, body: str, bg) -> str:
-    defs = ""
-    if bg:
-        defs = f"""
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="{bg[0]}"/>
-      <stop offset="1" stop-color="{bg[1]}"/>
-    </linearGradient>"""
+    # The sign is CUT OUT of the house with a mask, not painted in the field's
+    # colour as in the icon: the field here is a gradient, and a flat coral
+    # sign would show as a patch against it.
+    art = (
+        f'<mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">'
+        f'<rect width="512" height="512" fill="#fff"/>{mark.sign("#000")}</mask>'
+        f'<g mask="url(#cut)">{mark.house(mark.WHITE)}</g>'
+    )
+    text_x = PAD + mark_w + PAD
+    word, word_w = wordmark("Gastos", mark.WHITE, text_x, H / 2 + 46)
+    width = text_x + word_w + PAD
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{H}" viewBox="0 0 {width:.0f} {H}">
-  <defs>{defs}
+  <!-- GENERATED by docs/design/app-icon/build-banner.py: edit that, not this. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="{mark.CORAL}"/>
+      <stop offset="1" stop-color="{CORAL_DEEP}"/>
+    </linearGradient>
   </defs>
-  {field}
-  {body}
+  <rect width="{width:.0f}" height="{H}" rx="{H / 5:.0f}" fill="url(#bg)"/>
+  <g transform="{place}">{art}</g>
+  {word}
 </svg>
 """
 
 
 def main() -> None:
-    OUT.mkdir(exist_ok=True)
-    for v in sys.argv[1:] or ["a", "b", "c"]:
-        svg_path = OUT / f"banner-{v}.svg"
-        svg_path.write_text(banner(v))
-        png = OUT / f"banner-{v}.png"
-        subprocess.run(
-            ["rsvg-convert", "-h", "160", str(svg_path), "-o", str(png)], check=True
-        )
-        print(f"  {svg_path.relative_to(Path.cwd())}  +  {png.name}")
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    svg = ASSETS / "banner.svg"
+    svg.write_text(banner())
+    png = ASSETS / "banner.png"
+    subprocess.run(
+        ["rsvg-convert", "-h", str(PNG_HEIGHT), str(svg), "-o", str(png)], check=True
+    )
+    for path in (svg, png):
+        print(f"  {path.relative_to(REPO)}")
 
 
 if __name__ == "__main__":
