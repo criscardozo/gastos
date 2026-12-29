@@ -222,6 +222,11 @@ enum BankAlerts {
             let plan = RecurringRules.planRun(
                 pending: pending.filter {
                     household.belongsToExpenses(cardLast4: $0.cardLast4) && !matchedIds.contains($0.id)
+                        // Held for Wallet's expense, as in the open app: left
+                        // for the next background look.
+                        && RecurringRules.walletHoldRemaining(
+                            source: $0.source, importedAt: $0.importedAt, now: Date()
+                        ) == 0
                 },
                 rules: liveRules,
                 learnedRate: BankMatch.learnRate(expenses, asOf: today),

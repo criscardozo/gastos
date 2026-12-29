@@ -233,8 +233,16 @@ export function BankChargesPanel({
     );
   }
 
-  const chosenFor = (chargeId: string, suggested: string | null): string =>
-    choice[chargeId] ?? suggested ?? "";
+  // A choice is only good while the expense it names can still take a
+  // charge. Picked in one row and then verified some other way — another row,
+  // the phone — the expense left the select's options, which showed "Ninguno"
+  // while this still answered with it: Asignar stayed live and wrote this
+  // charge's USD over an expense another charge had already verified
+  // (2026-12-28 review, WEB-44).
+  const chosenFor = (chargeId: string, suggested: string | null): string => {
+    const picked = choice[chargeId] ?? suggested ?? "";
+    return picked !== "" && unverified.some((e) => e.id === picked) ? picked : "";
+  };
 
   // Not awaited: see the entry forms. The batch lands in the local cache
   // immediately — the charge leaves this list and the expense shows its USD —

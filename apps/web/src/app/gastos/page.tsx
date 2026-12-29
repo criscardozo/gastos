@@ -46,6 +46,7 @@ import { EditExpenseRow, VerifyExpenseRow } from "./rows";
 import {
   claimsOfOneRule,
   planRecurringRun,
+  walletHoldRemaining,
   type ClaimedCharge,
 } from "@/lib/recurring";
 import { RecurringPrompt } from "@/components/recurring-prompt";
@@ -58,7 +59,7 @@ import {
   chargeIdFromAutoExpense,
 } from "@/lib/firebase/mutations";
 import type { BankChargeDoc, Expense, Household } from "@/lib/firebase/converters";
-import { chargeToReopen } from "@/lib/bank-charges";
+import { chargeToReopen, reopensCharge } from "@/lib/bank-charges";
 import { categoryCircleBg, categoryColor, isArchived } from "@/lib/categories";
 import { centsToInput, formatCents, formatUsd, parseAmountToCents } from "@/lib/money";
 import {
@@ -217,6 +218,8 @@ export default function ExpensesPage() {
     return [...expenses, ...rateWindowExpenses.filter((e) => !seen.has(e.id))];
   }, [expenses, rateWindowExpenses]);
 
+  // Bumped when a held charge is released, to run the rules again.
+  const [holdTick, setHoldTick] = useState(0);
   // The run. Above the early return, like every other hook here — see the
   // note on useExpenseFilters for what putting one below it costs.
   const householdId = household?.id ?? null;
@@ -224,12 +227,26 @@ export default function ExpensesPage() {
   const categoriesById = household?.categories;
   useEffect(() => {
     if (chargesLoading || rulesLoading || rateLoading || householdId === null || uid === null) return;
+    // A charge the notification has just filed waits for Wallet's expense
+    // before a rule may touch it (lib/recurring.ts, heldForWallet). Held ones
+    // are left out entirely — not even marked seen — and the effect runs
+    // again when the first of them is released.
+    const now = new Date();
+    const expenseCharges = pendingExpenseCharges(charges, householdCards);
+    const waits = expenseCharges.map((c) => walletHoldRemaining(c, now)).filter((s) => s > 0);
+    const release =
+      waits.length === 0
+        ? null
+        : window.setTimeout(() => setHoldTick((n) => n + 1), Math.min(...waits) * 1000 + 500);
+    const cancelRelease = () => {
+      if (release !== null) window.clearTimeout(release);
+    };
     const plan = planRecurringRun(
       // Only the charges that belong to Gastos, as on iOS and in the bank
       // panel below. A credit-card charge belongs to a card statement: filing
       // it here booked it against the weekly budget and took it off the
       // Tarjetas inbox, depending on which client happened to be open.
-      pendingExpenseCharges(charges, householdCards),
+      expenseCharges.filter((c) => walletHoldRemaining(c, now) === 0),
       // A rule filing into an archived category would be refused by the
       // rules on every arrival; it files nothing until the category is back.
       recurringRules.filter((r) => !isArchived(categoriesById?.[r.categoryId])),
@@ -237,10 +254,10 @@ export default function ExpensesPage() {
       seenChargeIds.current,
       filedChargeIds.current,
     );
-    if (plan.fresh.length === 0) return;
+    if (plan.fresh.length === 0) return cancelRelease;
     for (const id of plan.fresh) seenChargeIds.current.add(id);
     for (const claim of plan.file) filedChargeIds.current.add(claim.charge.id);
-    if (plan.file.length === 0 && plan.ask.length === 0) return;
+    if (plan.file.length === 0 && plan.ask.length === 0) return cancelRelease;
     // Reported as planned rather than as each write lands: Firestore applies
     // the local write at once and resolves the promise only when the server
     // answers, and a report that waited for that left the prompt open with
@@ -256,7 +273,7 @@ export default function ExpensesPage() {
     setPromptAsk((q) => merge(q, plan.ask));
     setPromptOpen(true);
     const fb = getFirebaseClient();
-    if (fb === null) return;
+    if (fb === null) return cancelRelease;
     void (async () => {
       // Sequential on purpose: each is its own batch, and a burst of parallel
       // writes is how a free-tier quota disappears.
@@ -272,7 +289,8 @@ export default function ExpensesPage() {
         await filing.catch(() => {});
       }
     })();
-  }, [charges, recurringRules, categoriesById, householdCards, learnedRate, chargesLoading, rulesLoading, rateLoading, householdId, uid, write]);
+    return cancelRelease;
+  }, [charges, recurringRules, categoriesById, householdCards, learnedRate, chargesLoading, rulesLoading, rateLoading, householdId, uid, write, holdTick]);
 
   const [addForm, setAddForm] = useState<FormState>({
     amount: "",
@@ -478,7 +496,9 @@ export default function ExpensesPage() {
     if (fb === null || verifyingId === null) return;
     // Cleared or changed: the charge behind the old figure verifies nothing now.
     const previous = expenses.find((e) => e.id === verifyingId);
-    if (previous !== undefined && previous.usdCents !== usdCents) reopenChargeBehind(previous);
+    if (previous !== undefined && reopensCharge(previous.id, previous.usdCents, usdCents)) {
+      reopenChargeBehind(previous);
+    }
     write(setExpenseVerification(fb.db, household.id, verifyingId, usdCents));
     setVerifyingId(null);
     setVerifyAmount("");
@@ -499,9 +519,9 @@ export default function ExpensesPage() {
     // The bank charge that verified it goes back to pending, as when the
     // verification is cleared: kept assigned, the USD stayed with a deleted
     // expense until the sweep and could not verify the one entered again
-    // (2026-12-10 review, IOS-IMP-4). Not for one a rule filed: reopening
-    // that charge would have the rule file it straight back.
-    if (e.autoRuleId === null) reopenChargeBehind(e);
+    // (2026-12-10 review, IOS-IMP-4). Not for one filed FROM a charge: see
+    // reopensCharge for what that used to reopen instead.
+    if (reopensCharge(e.id, e.usdCents, null)) reopenChargeBehind(e);
     write(deleteExpense(fb.db, household.id, e.id));
   };
 

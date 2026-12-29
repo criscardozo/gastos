@@ -4,6 +4,9 @@ import vectors from "../../../../shared/recurring-vectors.json";
 import {
   claimCharges,
   estimateAudCents,
+  heldForWallet,
+  WALLET_HOLD_SECONDS,
+  walletHoldRemaining,
   matchesPattern,
   ruleForCharge,
   type RecurringRule,
@@ -28,8 +31,9 @@ describe("recurring vectors", () => {
   it("runs every group in the file", () => {
     expect(
       Object.keys(vectors).filter((k) => k !== "version" && k !== "comment"),
-      // `run` is read by recurring-run.test.ts, the planner's own suite.
-    ).toEqual(["matches", "firstMatch", "estimate", "run"]);
+      // `run` is read by recurring-run.test.ts, the planner's own suite;
+      // `held` by the heldForWallet block below.
+    ).toEqual(["matches", "firstMatch", "estimate", "run", "held"]);
   });
 
   it("runs the number of cases the suite thinks it does", () => {
@@ -108,6 +112,25 @@ describe("claimCharges", () => {
     );
     expect(out.ready.map((c) => c.rule.pattern)).toEqual(["OPAL AUCKLAND"]);
     expect(out.asking).toEqual([]);
+  });
+});
+
+describe("heldForWallet (the `held` vectors)", () => {
+  it("uses the shared wait", () => {
+    expect(WALLET_HOLD_SECONDS).toBe(vectors.held.holdSeconds);
+  });
+
+  it.each(vectors.held.cases)("$name", ({ source, ageSeconds, expected }) => {
+    expect(heldForWallet(source, ageSeconds)).toBe(expected);
+  });
+
+  it("says how long is left, and nothing for a charge that is not held", () => {
+    const now = new Date("2026-12-29T10:00:00Z");
+    const at = (secondsAgo: number) => new Date(now.getTime() - secondsAgo * 1000);
+    expect(walletHoldRemaining({ source: "notification", importedAt: at(30) }, now)).toBe(90);
+    expect(walletHoldRemaining({ source: "notification", importedAt: null }, now)).toBe(120);
+    expect(walletHoldRemaining({ source: "notification", importedAt: at(500) }, now)).toBe(0);
+    expect(walletHoldRemaining({ source: null, importedAt: at(1) }, now)).toBe(0);
   });
 });
 

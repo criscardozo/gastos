@@ -116,6 +116,31 @@ export function wasFiledAsExpense(
  * the one that verified it. shared/bank-charge-reopen-vectors.json. */
 export const REOPEN_WINDOW_DAYS = 3;
 
+/** The prefix filing puts on the id of an expense made FROM a charge. Kept
+ * equal to the one in firebase/mutations.ts by lib/small-twin-vectors.test.ts. */
+const AUTO_EXPENSE_PREFIX = "auto_";
+
+/**
+ * Whether changing an expense's USD from `previousUsdCents` to `newUsdCents`
+ * (null = cleared, or the expense deleted) puts the bank charge behind it back
+ * in the pending list.
+ *
+ * Only when it had a USD, the figure really moves, and the expense was not
+ * filed FROM a charge. That last one is the 2026-12-28 review's WEB-43: an
+ * `auto_` expense's own charge is dismissed, never assigned, so the search
+ * below could only ever find ANOTHER purchase's charge with the same USD — and
+ * put that one back to pending with its expense still verified. The Swift twin
+ * is BankChargeInbox.reopensCharge; both run shared/small-twin-vectors.json.
+ */
+export function reopensCharge(
+  expenseId: string,
+  previousUsdCents: number | null,
+  newUsdCents: number | null,
+): boolean {
+  if (expenseId.startsWith(AUTO_EXPENSE_PREFIX)) return false;
+  return previousUsdCents !== null && previousUsdCents !== newUsdCents;
+}
+
 /**
  * The bank charge to put back in the pending list when an expense's
  * verification is taken back. An expense records only the USD it was

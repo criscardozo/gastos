@@ -149,6 +149,11 @@ export interface BankChargeDoc {
   ruleUndone: boolean;
   /** It verified an expense: dismissed, and never offered back. */
   assigned: boolean;
+  /** "notification" when a member filed it from the BBVA notification; null
+   * when the ingestion did. */
+  source: string | null;
+  /** When it was filed. Null only for a document that predates the field. */
+  importedAt: Date | null;
 }
 
 /**
@@ -425,6 +430,8 @@ export const bankChargeConverter = readOnly<BankChargeDoc>((snap) => {
     dismissedAt: dismissedAt?.toDate() ?? null,
     ruleUndone: data.ruleUndoneAt != null,
     assigned: data.assignedAt != null,
+    source: isString(data.source) ? data.source : null,
+    importedAt: (data.importedAt as Timestamp | undefined)?.toDate?.() ?? null,
   };
 });
 

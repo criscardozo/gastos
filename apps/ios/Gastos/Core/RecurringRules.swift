@@ -132,6 +132,35 @@ extension RecurringRules {
         var ask: [Claim] = []
     }
 
+    /// How long a charge the BBVA notification filed is kept from the rules.
+    ///
+    /// A purchase paid by phone reaches the household twice, seconds apart and
+    /// in either order: the notification files the charge, and Wallet's
+    /// automation files the AUD expense and verifies it with that charge. A
+    /// rule for that merchant running the moment the charge landed filed the
+    /// purchase before the Wallet expense existed — one purchase, two
+    /// expenses (2026-12-28 review, IOS-42; Cristian agreed to the wait on
+    /// 29/12/2026). The email's charges do not wait: the email is minutes
+    /// behind already. The `held` group of shared/recurring-vectors.json,
+    /// which the web runs too.
+    static let walletHoldSeconds: TimeInterval = 120
+
+    /// `ageSeconds` is now minus `importedAt`; nil means the server has not
+    /// acknowledged the write yet, which is as fresh as a charge gets.
+    static func heldForWallet(source: String?, ageSeconds: TimeInterval?) -> Bool {
+        guard source == "notification" else { return false }
+        guard let ageSeconds else { return true }
+        return ageSeconds < walletHoldSeconds
+    }
+
+    /// Seconds until a charge stops being held; 0 when it is not.
+    static func walletHoldRemaining(source: String?, importedAt: Date?, now: Date) -> TimeInterval {
+        let age = importedAt.map { now.timeIntervalSince($0) }
+        guard heldForWallet(source: source, ageSeconds: age) else { return 0 }
+        guard let age else { return walletHoldSeconds }
+        return max(walletHoldSeconds - age, 1)
+    }
+
     /// Plan one run of the recurring rules over the pending charges.
     ///
     /// The Swift twin of `planRecurringRun` in apps/web/src/lib/recurring.ts,

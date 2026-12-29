@@ -487,6 +487,17 @@ service cloud.firestore {
         // (a) Re-budgeting: the amount, and what of it was carried in — which
         //     is that amount's explanation. Boundaries do not move. May carry
         //     the confirmation, since answering the sheet is what re-budgets.
+        //     Only a recent period, like (b) and (d): the schema calls an
+        //     answered period a record of what the budget WAS, and without
+        //     this a member could rewrite last January's amount (2026-12-28
+        //     review, INF-45; Cristian, 29/12/2026: close it). Both clients
+        //     only ever re-budget the period under way.
+        //
+        // What is NOT fenced, and cannot be: CREATING a period. Catching up
+        // after weeks away materialises every period in between in one go, and
+        // those are old by definition, so a recency test on create would break
+        // the chain it is there to protect (INF-46). A member can therefore
+        // still create a period over settled dates; rules cannot see overlap.
         // (b) Extending the week under way into a fortnight. This DOES move the
         //     end date, which every other rule here refuses, so it is fenced in
         //     hard: only forward, only weekly → fortnightly, only with the start
@@ -508,7 +519,10 @@ service cloud.firestore {
             // (a) re-budget
             (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountCents', 'source', 'rolloverCents', 'confirmedAt', 'updatedAt'])
               && request.resource.data.endDate == resource.data.endDate
-              && request.resource.data.period == resource.data.period)
+              && request.resource.data.period == resource.data.period
+              // (c) below still confirms an old one; this is about the FIGURES.
+              && (isRecentPeriod(resource.data)
+                  || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedAt', 'updatedAt'])))
             // (c) confirm
             || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedAt', 'updatedAt'])
             // (b) extend

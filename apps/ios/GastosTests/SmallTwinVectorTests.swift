@@ -13,10 +13,15 @@ final class SmallTwinVectorTests: XCTestCase {
         }
         struct Exp: Decodable { let id: String; let amountCents: Int; let date: String; let categoryId: String }
         struct SignatureCase: Decodable { let name: String; let expenses: [Exp]; let expected: String }
+        struct ReopenCase: Decodable {
+            let name: String; let expenseId: String
+            let previousUsdCents: Int?; let newUsdCents: Int?; let expected: Bool
+        }
         struct Group<T: Decodable>: Decodable { let cases: [T] }
         let periodGate: Group<GateCase>
         let periodSource: Group<SourceCase>
         let ledgerSignature: Group<SignatureCase>
+        let reopensCharge: Group<ReopenCase>
     }
 
     private func load() throws -> Vectors {
@@ -54,6 +59,19 @@ final class SmallTwinVectorTests: XCTestCase {
                         note: "", date: $0.date, createdBy: "u1")
             }
             XCTAssertEqual(LedgerSignature.of(expenses), c.expected, c.name)
+        }
+    }
+
+    func testReopensCharge() throws {
+        let cases = try load().reopensCharge.cases
+        XCTAssertGreaterThan(cases.count, 4)
+        for c in cases {
+            XCTAssertEqual(
+                BankChargeInbox.reopensCharge(
+                    expenseId: c.expenseId, previousUsdCents: c.previousUsdCents, newUsdCents: c.newUsdCents
+                ),
+                c.expected, c.name
+            )
         }
     }
 }

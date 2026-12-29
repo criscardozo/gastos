@@ -305,6 +305,16 @@ purchases (2026-12-10 review, INF-11). The
 ingestion also files no email older than 36 hours: past the clients' 48-hour
 sweep a re-read could otherwise file a settled purchase as pending again.
 
+**A charge the notification filed waits two minutes before a rule may file
+it.** A purchase paid by phone arrives twice, seconds apart and in either
+order: this charge, and the AUD expense Wallet's automation files and verifies
+with it. A recurring rule for the same merchant running the moment the charge
+landed filed the purchase before the Wallet expense existed — one purchase, two
+expenses. So both clients keep a `source: "notification"` charge out of the
+rules for 120 seconds from `importedAt` (`held` in
+`shared/recurring-vectors.json`; Cristian agreed to the wait on 29/12/2026).
+Charges the ingestion filed do not wait.
+
 **How a charge leaves.** Two different exits, deliberately not the same one:
 
 - **Matched** to an expense — stamped `assignedAt` + `dismissedAt` in the same

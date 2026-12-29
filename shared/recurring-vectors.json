@@ -585,5 +585,53 @@
         }
       }
     ]
+  },
+  "held": {
+    "comment": "Whether a pending bank charge is HELD BACK from the rules for now. A purchase paid by phone reaches the app twice, seconds apart and in either order: the BBVA notification files the charge, Wallet's automation files the AUD expense and verifies it with that charge. If the charge lands first and a rule for that merchant runs at once, it files the purchase before the Wallet expense exists — one purchase, two expenses (2026-12-28 review, IOS-42; Cristian agreed to the wait on 29/12/2026). So a charge filed by the notification waits `holdSeconds` from `importedAt` before any rule may file or ask about it; one the email filed does not wait, the email being minutes behind already. `ageSeconds` is now minus importedAt; null means the write has not been acknowledged yet, which is as fresh as a charge gets.",
+    "holdSeconds": 120,
+    "cases": [
+      {
+        "name": "just filed by the notification",
+        "source": "notification",
+        "ageSeconds": 10,
+        "expected": true
+      },
+      {
+        "name": "still inside the wait",
+        "source": "notification",
+        "ageSeconds": 119,
+        "expected": true
+      },
+      {
+        "name": "the wait is over",
+        "source": "notification",
+        "ageSeconds": 120,
+        "expected": false
+      },
+      {
+        "name": "not acknowledged by the server yet",
+        "source": "notification",
+        "ageSeconds": null,
+        "expected": true
+      },
+      {
+        "name": "a device clock a little behind the server",
+        "source": "notification",
+        "ageSeconds": -3,
+        "expected": true
+      },
+      {
+        "name": "filed by the email: no wait",
+        "source": null,
+        "ageSeconds": 5,
+        "expected": false
+      },
+      {
+        "name": "filed by the email, not acknowledged",
+        "source": null,
+        "ageSeconds": null,
+        "expected": false
+      }
+    ]
   }
 }

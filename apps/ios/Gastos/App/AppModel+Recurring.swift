@@ -160,10 +160,31 @@ extension AppModel {
         // rules on every arrival; it files nothing until the category is back.
         let categories = household?.categories ?? [:]
         let liveRules = recurringRules.filter { !(categories[$0.categoryId]?.isArchived ?? false) }
+        // A charge the notification has just filed waits for Wallet's expense
+        // before a rule may touch it (RecurringRules.heldForWallet). Held ones
+        // are left out entirely — not even marked seen — and the run comes
+        // back when the first of them is released.
+        let now = Date()
+        let waits = expenseBankCharges
+            .map { RecurringRules.walletHoldRemaining(source: $0.source, importedAt: $0.importedAt, now: now) }
+            .filter { $0 > 0 }
+        if let soonest = waits.min() {
+            recurringHoldTask?.cancel()
+            recurringHoldTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(soonest + 0.5))
+                guard !Task.isCancelled else { return }
+                await self?.runRecurringRulesIfNeeded()
+            }
+        }
         // A charge just matched to the expense Wallet filed is that expense's
         // USD, not a purchase for a rule to file again.
         let plan = RecurringRules.planRun(
-            pending: expenseBankCharges.filter { !autoMatchedChargeIds.contains($0.id) },
+            pending: expenseBankCharges.filter {
+                !autoMatchedChargeIds.contains($0.id)
+                    && RecurringRules.walletHoldRemaining(
+                        source: $0.source, importedAt: $0.importedAt, now: now
+                    ) == 0
+            },
             rules: liveRules,
             learnedRate: learnedBankRate,
             seen: evaluatedChargeIds, filed: filedChargeIds
@@ -202,9 +223,30 @@ extension AppModel {
         // and a charge it would ask about stays pending there anyway.
     }
 
-    /// What the recurring sheet has to say: charges the rules filed, and
-    /// charges they need an amount for. Zero hides the chip in Gastos.
-    var recurringToReview: Int { recurringFiled.count + recurringAskQueue.count }
+    /// How many charges the rules need an AMOUNT for, and that are still
+    /// waiting. Zero hides the chip in Gastos.
+    ///
+    /// Only questions, since 29/12/2026 (Cristian: the chip only when there is
+    /// something to answer). What a rule filed by itself is already on screen
+    /// as an expense with its "estimado" and "Deshacer", and counting it here
+    /// raised a chip that asked nothing. And only questions still OPEN: the
+    /// charge is a row in Gastos too, and one matched or discarded there by
+    /// hand used to stay in the count, with the sheet ready to file an expense
+    /// for a charge already dealt with (2026-12-28 review, IOS-45).
+    var recurringToReview: Int {
+        let pending = Set(expenseBankCharges.map(\.id))
+        return recurringAskQueue.filter { pending.contains($0.id) }.count
+    }
+
+    /// Open the sheet from the chip. The queue is pruned here, once, rather
+    /// than read live by the sheet: it walks the queue by index, and a list
+    /// that shrank under it skipped the next question.
+    func openRecurringPrompt() {
+        let pending = Set(expenseBankCharges.map(\.id))
+        recurringAskQueue.removeAll { !pending.contains($0.id) }
+        guard !recurringAskQueue.isEmpty else { return }
+        showRecurringPrompt = true
+    }
 
     /// The sheet closed: what it reported and asked is over. What was FILED
     /// is still remembered (`filedChargeIds`), which is what keeps an undo from

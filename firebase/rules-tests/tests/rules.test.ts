@@ -1154,6 +1154,34 @@ describe("households/{id}/periodBudgets", () => {
     await seedHousehold(true);
   });
 
+  // A period under way today. Re-budgeting is only for a recent period (the
+  // 2026-12-28 review's INF-45), so the tests that re-budget need one whose
+  // dates follow the clock rather than a fixed month.
+  const isoDay = (offset: number) => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + offset);
+    return d.toISOString().slice(0, 10);
+  };
+  const RECENT_START = isoDay(-3);
+  const RECENT = { startDate: RECENT_START, endDate: isoDay(10) };
+
+  it("an old period's figures are a record: no re-budgeting, though it can still be confirmed", async () => {
+    await seed(env, async (admin) => {
+      await setDoc(
+        doc(admin, "households", HOUSEHOLD, "periodBudgets", "2026-07-01"),
+        periodBudgetDoc(),
+      );
+    });
+    const old = doc(db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", "2026-07-01");
+    await assertFails(
+      updateDoc(old, { amountCents: 1, source: "custom", updatedAt: serverTimestamp() }),
+    );
+    // Answering a period nobody answered writes no figure, at any age.
+    await assertSucceeds(
+      updateDoc(old, { confirmedAt: serverTimestamp(), updatedAt: serverTimestamp() }),
+    );
+  });
+
   it("members can materialize a period; doc ID must equal startDate", async () => {
     await assertSucceeds(
       setDoc(
@@ -1193,8 +1221,8 @@ describe("households/{id}/periodBudgets", () => {
   it("only the amount, its carried-in part and source can change after materialization", async () => {
     await seed(env, async (admin) => {
       await setDoc(
-        doc(admin, "households", HOUSEHOLD, "periodBudgets", "2026-07-01"),
-        periodBudgetDoc(),
+        doc(admin, "households", HOUSEHOLD, "periodBudgets", RECENT_START),
+        periodBudgetDoc(RECENT),
       );
     });
     const ref = doc(
@@ -1202,7 +1230,7 @@ describe("households/{id}/periodBudgets", () => {
       "households",
       HOUSEHOLD,
       "periodBudgets",
-      "2026-07-01",
+      RECENT_START,
     );
     // adjust this period's budget → OK
     await assertSucceeds(
@@ -1441,12 +1469,12 @@ describe("households/{id}/periodBudgets", () => {
     // what makes the bound invisible if it goes.
     await seed(env, async (admin) => {
       await setDoc(
-        doc(admin, "households", HOUSEHOLD, "periodBudgets", "2026-07-01"),
-        periodBudgetDoc(),
+        doc(admin, "households", HOUSEHOLD, "periodBudgets", RECENT_START),
+        periodBudgetDoc(RECENT),
       );
     });
     const ref = doc(
-      db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", "2026-07-01",
+      db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", RECENT_START,
     );
     for (const rolloverCents of [100000001, -100000001]) {
       await assertFails(
@@ -1794,9 +1822,9 @@ describe("households/{id}/periodBudgets", () => {
 
   it("re-budgeting may carry the confirmation, since answering is what re-budgets", async () => {
     const ref = doc(
-      db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", "2026-07-01",
+      db(env, ALICE), "households", HOUSEHOLD, "periodBudgets", RECENT_START,
     );
-    await assertSucceeds(setDoc(ref, periodBudgetDoc()));
+    await assertSucceeds(setDoc(ref, periodBudgetDoc(RECENT)));
     await assertSucceeds(
       updateDoc(ref, {
         amountCents: 95000,

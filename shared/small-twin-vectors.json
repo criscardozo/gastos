@@ -4,19 +4,71 @@
   "periodGate": {
     "comment": "May an expense be added? Refused only while somebody deferred the UNCONFIRMED period under way — keyed on the decision, not on 'unconfirmed', which a new household always is.",
     "cases": [
-      { "name": "a new household's unconfirmed first period, nothing deferred", "currentPeriod": { "startDate": "2026-12-05", "confirmed": false }, "deferredStart": null, "canAdd": true },
-      { "name": "deferred the period under way", "currentPeriod": { "startDate": "2026-12-05", "confirmed": false }, "deferredStart": "2026-12-05", "canAdd": false },
-      { "name": "deferred, then started: the block does not outlive the decision", "currentPeriod": { "startDate": "2026-12-05", "confirmed": true }, "deferredStart": "2026-12-05", "canAdd": true },
-      { "name": "deferred an earlier period", "currentPeriod": { "startDate": "2026-12-12", "confirmed": false }, "deferredStart": "2026-12-05", "canAdd": true },
-      { "name": "no period at all", "currentPeriod": null, "deferredStart": "2026-12-05", "canAdd": true }
+      {
+        "name": "a new household's unconfirmed first period, nothing deferred",
+        "currentPeriod": {
+          "startDate": "2026-12-05",
+          "confirmed": false
+        },
+        "deferredStart": null,
+        "canAdd": true
+      },
+      {
+        "name": "deferred the period under way",
+        "currentPeriod": {
+          "startDate": "2026-12-05",
+          "confirmed": false
+        },
+        "deferredStart": "2026-12-05",
+        "canAdd": false
+      },
+      {
+        "name": "deferred, then started: the block does not outlive the decision",
+        "currentPeriod": {
+          "startDate": "2026-12-05",
+          "confirmed": true
+        },
+        "deferredStart": "2026-12-05",
+        "canAdd": true
+      },
+      {
+        "name": "deferred an earlier period",
+        "currentPeriod": {
+          "startDate": "2026-12-12",
+          "confirmed": false
+        },
+        "deferredStart": "2026-12-05",
+        "canAdd": true
+      },
+      {
+        "name": "no period at all",
+        "currentPeriod": null,
+        "deferredStart": "2026-12-05",
+        "canAdd": true
+      }
     ]
   },
   "periodSource": {
     "comment": "The 'Ajustado' badge keys on the NUMBER: the usual figure is 'default' however it was written.",
     "cases": [
-      { "name": "the usual figure", "amountCents": 17000, "defaultAmountCents": 17000, "expected": "default" },
-      { "name": "with a leftover carried", "amountCents": 110000, "defaultAmountCents": 90000, "expected": "custom" },
-      { "name": "set by hand", "amountCents": 25000, "defaultAmountCents": 17000, "expected": "custom" }
+      {
+        "name": "the usual figure",
+        "amountCents": 17000,
+        "defaultAmountCents": 17000,
+        "expected": "default"
+      },
+      {
+        "name": "with a leftover carried",
+        "amountCents": 110000,
+        "defaultAmountCents": 90000,
+        "expected": "custom"
+      },
+      {
+        "name": "set by hand",
+        "amountCents": 25000,
+        "defaultAmountCents": 17000,
+        "expected": "custom"
+      }
     ]
   },
   "ledgerSignature": {
@@ -25,12 +77,73 @@
       {
         "name": "sorted, so delivery order is not a change",
         "expenses": [
-          { "id": "b", "amountCents": 500, "date": "2026-12-02", "categoryId": "coffee" },
-          { "id": "a", "amountCents": 1200, "date": "2026-12-01", "categoryId": "groceries" }
+          {
+            "id": "b",
+            "amountCents": 500,
+            "date": "2026-12-02",
+            "categoryId": "coffee"
+          },
+          {
+            "id": "a",
+            "amountCents": 1200,
+            "date": "2026-12-01",
+            "categoryId": "groceries"
+          }
         ],
         "expected": "a:1200:2026-12-01:groceries|b:500:2026-12-02:coffee"
       },
-      { "name": "nothing at all", "expenses": [], "expected": "" }
+      {
+        "name": "nothing at all",
+        "expenses": [],
+        "expected": ""
+      }
+    ]
+  },
+  "reopensCharge": {
+    "comment": "When an expense loses or changes its USD (cleared, re-verified with another figure, or deleted = newUsdCents null), should the bank charge behind it go back to pending? Only when it HAD a USD, the figure really moves, and the expense was not filed FROM a charge (id starts with 'auto_'). An auto_ expense's own charge is merely dismissed, never assigned, so looking for 'the assigned charge with that USD' can only find ANOTHER purchase's — which then went back to pending with its expense still verified, and a rule could file it again (2026-12-28 review, WEB-43 / IOS-43). TS: reopensCharge in apps/web/src/lib/bank-charges.ts. Swift: BankChargeInbox.reopensCharge.",
+    "cases": [
+      {
+        "name": "verification cleared on a typed expense",
+        "expenseId": "abc123",
+        "previousUsdCents": 2609,
+        "newUsdCents": null,
+        "expected": true
+      },
+      {
+        "name": "re-verified with another figure",
+        "expenseId": "abc123",
+        "previousUsdCents": 2609,
+        "newUsdCents": 2610,
+        "expected": true
+      },
+      {
+        "name": "saved with the same figure",
+        "expenseId": "abc123",
+        "previousUsdCents": 2609,
+        "newUsdCents": 2609,
+        "expected": false
+      },
+      {
+        "name": "never verified",
+        "expenseId": "abc123",
+        "previousUsdCents": null,
+        "newUsdCents": null,
+        "expected": false
+      },
+      {
+        "name": "an expense filed from a charge is deleted",
+        "expenseId": "auto_bbva-2026-12-28-520-2024",
+        "previousUsdCents": 520,
+        "newUsdCents": null,
+        "expected": false
+      },
+      {
+        "name": "an expense filed from a charge is re-verified",
+        "expenseId": "auto_bbva-2026-12-28-520-2024",
+        "previousUsdCents": 520,
+        "newUsdCents": 530,
+        "expected": false
+      }
     ]
   }
 }

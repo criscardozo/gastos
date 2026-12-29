@@ -105,6 +105,21 @@ enum BankChargeInbox {
         previousUsdCents != nil && previousUsdCents != newUsdCents
     }
 
+    /// Whether changing an expense's USD (nil = cleared, or the expense
+    /// deleted) puts the bank charge behind it back in the pending list.
+    ///
+    /// `verificationTakenBack`, and NOT for an expense filed FROM a charge
+    /// (`auto_` id). Such an expense's own charge is dismissed, never
+    /// assigned, so `chargeToReopen` could only find ANOTHER purchase's
+    /// charge with the same USD — and put that one back to pending with its
+    /// expense still verified, for a rule to file again (2026-12-28 review,
+    /// IOS-43). The web's twin is `reopensCharge` in lib/bank-charges.ts;
+    /// both run shared/small-twin-vectors.json.
+    static func reopensCharge(expenseId: String, previousUsdCents: Int?, newUsdCents: Int?) -> Bool {
+        guard !expenseId.hasPrefix(Expense.autoPrefix) else { return false }
+        return verificationTakenBack(previousUsdCents: previousUsdCents, newUsdCents: newUsdCents)
+    }
+
     static func chargeToReopen(
         _ charges: [BankCharge], usdCents: Int, expenseDate: CalendarDate
     ) -> BankCharge? {

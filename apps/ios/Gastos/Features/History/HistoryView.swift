@@ -530,9 +530,9 @@ struct HistoryView: View {
 
     @ViewBuilder
     private func chipItems(pending: Int, canFetch: Bool) -> some View {
-                // What the recurring rules filed or need an amount for. The
-                // sheet used to open by itself over any screen; it opens from
-                // here now, when somebody is looking at the expenses.
+                // Charges a recurring rule needs an amount for. The sheet used
+                // to open by itself over any screen; it opens from here now,
+                // and only when there is a question to answer.
                 if model.recurringToReview > 0 {
                     chip(
                         icon: "arrow.triangle.2.circlepath",
@@ -540,7 +540,7 @@ struct HistoryView: View {
                         on: false,
                         onColor: Theme.accentStrong,
                         onBackground: Theme.accentSoft
-                    ) { model.showRecurringPrompt = true }
+                    ) { model.openRecurringPrompt() }
                     .fixedSize()
                 }
                 if unverifiedCount > 0 {

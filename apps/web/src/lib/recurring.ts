@@ -116,6 +116,43 @@ export function ruleForCharge(
  * string, and a module that took the whole document would be harder to test
  * and would drag the converters in behind it.
  */
+/**
+ * How long a charge the BBVA notification filed is kept from the rules.
+ *
+ * A purchase paid by phone reaches the household twice, seconds apart and in
+ * either order: the notification files the charge, and Wallet's automation
+ * files the AUD expense and verifies it with that charge. A rule for that
+ * merchant running the moment the charge landed filed the purchase before the
+ * Wallet expense existed — one purchase, two expenses (2026-12-28 review,
+ * IOS-42; Cristian agreed to the wait on 29/12/2026). The email's charges do
+ * not wait: the email is minutes behind already. The cases both platforms run
+ * are the `held` group of shared/recurring-vectors.json.
+ */
+export const WALLET_HOLD_SECONDS = 120;
+
+/**
+ * `ageSeconds` is now minus `importedAt`; null means the server has not
+ * acknowledged the write yet, which is as fresh as a charge gets.
+ */
+export function heldForWallet(
+  source: string | null,
+  ageSeconds: number | null,
+): boolean {
+  if (source !== "notification") return false;
+  return ageSeconds === null || ageSeconds < WALLET_HOLD_SECONDS;
+}
+
+/** Seconds until a charge stops being held; 0 when it is not. */
+export function walletHoldRemaining(
+  charge: { source: string | null; importedAt: Date | null },
+  now: Date,
+): number {
+  const age =
+    charge.importedAt === null ? null : (now.getTime() - charge.importedAt.getTime()) / 1000;
+  if (!heldForWallet(charge.source, age)) return 0;
+  return age === null ? WALLET_HOLD_SECONDS : Math.max(WALLET_HOLD_SECONDS - age, 1);
+}
+
 export interface MatchableCharge {
   id: string;
   merchant: string;

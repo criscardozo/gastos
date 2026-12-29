@@ -61,6 +61,8 @@ final class AppModel {
     /// Whether the last current-period snapshot held writes the server had
     /// not acknowledged yet. See the month total in refreshExpenseListeners.
     private var currentHadPendingWrites = false
+    /// Start date of the period `currentExpenses` was read for.
+    private var currentLedgerPeriodStart: String?
     /// Up while the recurring sheet is open. Opened from the chip in Gastos
     /// (`recurringToReview`), never by itself since 2026-12-11. Postponing
     /// loses nothing: what is left stays pending and keeps showing in Gastos.
@@ -95,6 +97,9 @@ final class AppModel {
     /// pending list, so the number goes back DOWN and the work re-triggers
     /// itself. Ids only ever get added.
     var evaluatedChargeIds: Set<String> = []
+    /// Brings the rules back when a charge held for Wallet is released. See
+    /// runRecurringRulesIfNeeded.
+    var recurringHoldTask: Task<Void, Never>?
     /// Invite code for this household (created lazily), nil until generated.
     private(set) var inviteCode: String?
 
@@ -526,6 +531,16 @@ final class AppModel {
         recurringRulesLoaded = false
         bankChargesLoaded = false
         currentExpensesLoaded = false
+        currentLedgerPeriodStart = nil
+        // What the rules did and were about to say belongs to the session
+        // that is ending: left in place, the next person to sign in on this
+        // phone inherited the chip and the "already filed" marks (2026-12-28
+        // review, IOS-50).
+        recurringHoldTask?.cancel(); recurringHoldTask = nil
+        evaluatedChargeIds = []
+        filedChargeIds = []
+        recurringFiled = []
+        recurringAskQueue = []
         sweptChargeIds = []
         autoMatchedChargeIds = []
         currentListenerRange = nil
@@ -698,6 +713,24 @@ final class AppModel {
         if let current = currentPeriod {
             let range = (current.startDate, current.endDate)
             if currentListenerRange?.0 != range.0 || currentListenerRange?.1 != range.1 {
+                // A NEW period (not the same one with its end moved): what is
+                // in memory is the previous period's ledger, and until the new
+                // listener answers it is not this period's. `currentExpensesLoaded`
+                // was a latch that only signing out reset, so on the first day
+                // of a period the rules ran against last period's expenses —
+                // a Wallet purchase could be filed a second time — and the
+                // widget and the watch could be sent "the new budget less the
+                // old period's spending" (2026-12-28 review, IOS-41).
+                // Keyed on the period the LIST belongs to, not on the listener's
+                // range: a listener that failed forgets its range to be
+                // attached again, and must not empty the list it had read.
+                if currentLedgerPeriodStart != range.0 {
+                    currentLedgerPeriodStart = range.0
+                    currentExpensesLoaded = false
+                    currentHadPendingWrites = false
+                    if isViewingCurrentPeriod { viewedExpenses = [] }
+                    currentExpenses = []
+                }
                 currentListenerRange = range
                 currentLedgerSignature = nil
                 currentExpensesListener?.remove()
@@ -1279,7 +1312,8 @@ final class AppModel {
         guard let householdId = attachedHouseholdId,
               let expense = (currentExpenses + viewedExpenses)
                   .map(\.expense).first(where: { $0.id == expenseId }),
-              BankChargeInbox.verificationTakenBack(
+              BankChargeInbox.reopensCharge(
+                  expenseId: expenseId,
                   previousUsdCents: expense.usdCents, newUsdCents: newUsdCents
               ),
               let usd = expense.usdCents,
@@ -1292,12 +1326,9 @@ final class AppModel {
     func deleteExpense(id: String) {
         guard let householdId = attachedHouseholdId else { return }
         // The bank charge that verified it goes back to pending, as when the
-        // verification is cleared (2026-12-10 review, IOS-IMP-4). Not for one
-        // a rule filed: the rule would file that charge straight back.
-        let expense = (currentExpenses + viewedExpenses).map(\.expense).first { $0.id == id }
-        if expense?.autoRuleId == nil {
-            reopenChargeBehind(expenseId: id, newUsdCents: nil)
-        }
+        // verification is cleared (2026-12-10 review, IOS-IMP-4). Which
+        // expenses that applies to is BankChargeInbox.reopensCharge's call.
+        reopenChargeBehind(expenseId: id, newUsdCents: nil)
         firestore.deleteExpense(householdId: householdId, expenseId: id)
         loadPastTotals(refreshAll: true)  // the expense may belong to a past period
     }
@@ -1457,6 +1488,10 @@ final class AppModel {
     /// changed (listeners fire often).
     func publishWidgetSnapshot() {
         guard phase == .ready, let period = currentPeriod, let household else { return }
+        // Not before this period's expenses are in: "remaining" worked out
+        // from an empty or a previous period's ledger is a wrong figure on the
+        // home screen, and the listener publishes as soon as it answers.
+        guard currentExpensesLoaded else { return }
         let snapshot = WidgetBridge.Snapshot(
             remainingCents: currentRemainingCents,
             budgetCents: period.amountCents,

@@ -266,7 +266,20 @@ describe("bankChargeConverter", () => {
       dismissedAt: null,
       ruleUndone: false,
       assigned: false,
+      source: null,
+      importedAt: null,
     });
+  });
+
+  it("reads who filed it and when, which is what the Wallet hold goes by", () => {
+    const at = new Date("2026-12-29T10:00:00Z");
+    expect(
+      decode(bankChargeConverter, "m1", {
+        ...valid,
+        source: "notification",
+        importedAt: { toDate: () => at },
+      }),
+    ).toMatchObject({ source: "notification", importedAt: at });
   });
 
   it("reads an undone rule filing off the charge", () => {
