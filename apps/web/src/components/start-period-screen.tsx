@@ -68,6 +68,12 @@ export function StartPeriodScreen({
   const [mode, setMode] = useState<"ask" | "custom" | "stretch">("ask");
   const [amount, setAmount] = useState("");
   const [stretchTo, setStretchTo] = useState("");
+  // The date field holds text that is not a date in range. Stretching moves a
+  // period's boundary and has no way back, and without this the field put
+  // the seeded date back on blur and Confirm stretched to THAT (2026-12-28
+  // review, WEB-42 — the shape WEB-21 fixed in Servicios).
+  const [stretchTyping, setStretchTyping] = useState(false);
+  const tA11y = useTranslations("a11y");
   const editing = mode === "custom";
 
   const defaultAmount = household?.defaultBudget.amountCents ?? 0;
@@ -255,15 +261,25 @@ export function StartPeriodScreen({
                 value={stretchTo}
                 min={stretchMin}
                 max={stretchMax}
-                onChange={(value) => setStretchTo(value)}
+                onChange={(value) => {
+                  setStretchTo(value);
+                  setStretchTyping(false);
+                }}
+                onValidityChange={(ok) => setStretchTyping(!ok)}
                 className="h-14 rounded-[18px] border border-line bg-surface px-4 text-base font-semibold text-ink"
               />
             </label>
             {/* The consequence, spelled out — the point of stretching is the
                 weekday the NEXT period lands on, and that is one day past
                 whatever is in the box. Reading it back is how you check it. */}
-            <span className="min-h-[34px] text-[12.5px] font-semibold text-ink-3">
-              {stretch !== null && nextStart !== null
+            <span
+              className={`min-h-[34px] text-[12.5px] font-semibold ${
+                stretchTyping ? "text-over-text" : "text-ink-3"
+              }`}
+            >
+              {stretchTyping
+                ? tA11y("dateInvalid")
+                : stretch !== null && nextStart !== null
                 ? t("stretchResult", {
                     days: stretch.addedDays,
                     date: formatLongDate(nextStart, locale),
@@ -278,7 +294,7 @@ export function StartPeriodScreen({
             <button
               type="button"
               onClick={applyStretch}
-              disabled={stretch === null}
+              disabled={stretch === null || stretchTyping}
               className="flex h-14 items-center justify-center gap-2 rounded-full bg-accent-fill text-base font-bold text-white shadow-[0_8px_20px_rgba(203,51,22,.35)] primary-disabled"
             >
               <Icon name="check" size={20} className="text-white" />

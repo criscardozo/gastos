@@ -632,6 +632,7 @@
     "period": "Período",
     "amount": "Monto",
     "openCalendar": "Abrir calendario",
-    "dateInvalid": "Esa fecha no se entiende: escribila como DD/MM/AAAA."
+    "dateInvalid": "Esa fecha no se entiende: escribila como DD/MM/AAAA.",
+    "amountInvalid": "Ese monto no sirve: usá punto para los decimales, dos como mucho (12.50)."
   }
 }

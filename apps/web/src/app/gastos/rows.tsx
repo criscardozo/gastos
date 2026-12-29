@@ -1,3 +1,4 @@
+import { AmountHint } from "@/components/ui/amount-hint";
 import { formatCents, parseAmountToCents } from "@/lib/money";
 import type { Expense, Household } from "@/lib/firebase/converters";
 import { ExpenseFormFields, type FormState } from "./pieces";
@@ -76,6 +77,7 @@ export function VerifyExpenseRow({
       >
         {t("markVerified")}
       </button>
+      <AmountHint text={verifyAmount} className="order-last basis-full" />
       {e.verified && (
         <button
           type="button"

@@ -4,6 +4,7 @@
 // a statement, and one for checking a closed statement off against the paper
 // one the bank sends.
 
+import { AmountHint } from "@/components/ui/amount-hint";
 import { DateInput } from "@/components/ui/date-input";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -211,6 +212,7 @@ export function CardChargeDialog({
   const usdCents = parseAmountToCents(amount, locale);
   // The date field holds text that is not a date (WEB-21): see DateInput.
   const [dateTyping, setDateTyping] = useState(false);
+  const tA11y = useTranslations("a11y");
   const valid = usdCents !== null && /^\d{4}-\d{2}-\d{2}$/.test(date) && !dateTyping;
 
   return (
@@ -265,6 +267,7 @@ export function CardChargeDialog({
             placeholder="0.00"
             className={`${FIELD} tnum`}
           />
+          <AmountHint text={amount} />
           {usdCents !== null && (
             <span className="tnum text-[11.5px] text-ink-3">
               {formatUsd(usdCents, locale)}
@@ -288,10 +291,20 @@ export function CardChargeDialog({
             <span className="section-label">{t("date")}</span>
             <DateInput
               value={date}
-              onChange={(value) => setDate(value)}
+              // onChange means "valid" (DateInput's contract): the flag is
+              // cleared here, because onValidityChange does not fire with it.
+              onChange={(value) => {
+                setDate(value);
+                setDateTyping(false);
+              }}
               onValidityChange={(ok) => setDateTyping(!ok)}
               className={FIELD}
             />
+            {dateTyping && (
+              <span className="text-[11.5px] font-semibold text-over-text">
+                {tA11y("dateInvalid")}
+              </span>
+            )}
           </label>
           <div className="flex flex-col gap-1.5">
             <span className="section-label">{t("card")}</span>
@@ -415,6 +428,7 @@ export function StatementDatesDialog({
   const startsBefore = proposal.startDate <= closingDate;
   // Either date field holding text that is not a date (WEB-21).
   const [closingTyping, setClosingTyping] = useState(false);
+  const tA11yDates = useTranslations("a11y");
   const [dueTyping, setDueTyping] = useState(false);
   const valid =
     ordered &&
@@ -479,7 +493,10 @@ export function StatementDatesDialog({
           <span className="section-label">{t("closingDate")}</span>
           <DateInput
             value={closingDate}
-            onChange={(value) => editDate(setClosingDate)(value)}
+            onChange={(value) => {
+              editDate(setClosingDate)(value);
+              setClosingTyping(false);
+            }}
             onValidityChange={(ok) => setClosingTyping(!ok)}
             className={FIELD}
           />
@@ -490,13 +507,21 @@ export function StatementDatesDialog({
           <span className="section-label">{t("dueDate")}</span>
           <DateInput
             value={dueDate}
-            onChange={(value) => editDate(setDueDate)(value)}
+            onChange={(value) => {
+              editDate(setDueDate)(value);
+              setDueTyping(false);
+            }}
             onValidityChange={(ok) => setDueTyping(!ok)}
             className={FIELD}
           />
           <span className="text-[11.5px] text-ink-3">{t("dueDateHelp")}</span>
         </label>
 
+        {(closingTyping || dueTyping) && (
+          <p className="text-[11.5px] font-semibold" style={{ color: "var(--over-text)" }}>
+            {tA11yDates("dateInvalid")}
+          </p>
+        )}
         {!ordered && (
           <p className="text-[11.5px] font-semibold" style={{ color: "var(--over-text)" }}>
             {t("dueAfterClosing")}

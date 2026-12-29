@@ -8,6 +8,7 @@
 // in the "you may skip this" sense — the two states do different things, and
 // the help text says which.
 
+import { AmountHint } from "@/components/ui/amount-hint";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -230,6 +231,7 @@ export function RecurringRuleDialog({
               className={`${field} tnum`}
             />
           )}
+          {!asks && <AmountHint text={amount} />}
           <span className="text-[11.5px] text-ink-3">{t("amountHelp")}</span>
         </div>
 

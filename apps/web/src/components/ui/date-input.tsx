@@ -16,6 +16,17 @@
 // invisible to the form — blur put the old date back on screen, Guardar saved
 // that old date, and a fortnightly service went in anchored on today instead
 // of the day typed (2026-12-10 review, WEB-21).
+//
+// THE CONTRACT BETWEEN THE TWO CALLBACKS: at most ONE of them fires per event.
+// `onChange(value)` means "this is the date now, and it is valid" — a caller
+// clears its invalid flag there. `onValidityChange` fires only when validity
+// moves with NO new value: false for text that is not a date, true when such
+// text is dropped. They used to fire together on the keystroke that completed
+// a date, and a form whose two handlers each did `setForm({...form, …})` had
+// the second overwrite the first with the stale date: every date TYPED in the
+// Gastos row was thrown away and the expense saved on the old one, for
+// seventeen days (2026-12-28 review, WEB-41). One event, one callback, so no
+// caller can be written that way again.
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -38,7 +49,8 @@ export function DateInput({
   max?: string;
   className?: string;
   "aria-label"?: string;
-  /** False while the text is not a whole, allowed date. See the header. */
+  /** Validity moved with no new value. Never in the same event as onChange,
+   * which itself means "valid". See the header. */
   onValidityChange?: (valid: boolean) => void;
 }) {
   const t = useTranslations("a11y");
@@ -66,14 +78,13 @@ export function DateInput({
     setDraft(typed);
     if (typed.trim() === "") {
       onChange("");
-      onValidityChange?.(true);
       return;
     }
     // Only a whole, real, allowed day reaches the caller: half a date would
     // otherwise move a range or a form under the person still typing it.
     const iso = parsed(typed);
     if (iso !== null) onChange(iso);
-    onValidityChange?.(iso !== null);
+    else onValidityChange?.(false);
   };
 
   // A valid date is shown tidy on leaving the field. An invalid one goes back
@@ -88,6 +99,13 @@ export function DateInput({
   const openPicker = () => {
     const input = picker.current;
     if (input === null) return;
+    // Text that is not a date is dropped before the calendar opens. Picking
+    // the date already stored fires no `change`, so the field would have
+    // stayed red with a valid date behind it (2026-12-28 review, WEB-46).
+    if (invalid) {
+      setDraft(null);
+      onValidityChange?.(true);
+    }
     try {
       input.showPicker();
     } catch {
@@ -139,7 +157,6 @@ export function DateInput({
         onChange={(event) => {
           setDraft(null);
           onChange(event.target.value);
-          onValidityChange?.(true);
         }}
         className="pointer-events-none absolute bottom-0 right-0 h-0 w-0 opacity-0"
       />

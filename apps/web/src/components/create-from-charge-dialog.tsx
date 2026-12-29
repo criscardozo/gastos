@@ -11,6 +11,7 @@
 // AUD. Pre-filled and editable, not filed silently: the figure is a division
 // until somebody looks at it, and looking at it is this dialog.
 
+import { AmountHint } from "@/components/ui/amount-hint";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -138,6 +139,7 @@ export function CreateFromChargeDialog({
             aria-label={t("audAmount")}
             className={`${DIALOG_FIELD} tnum`}
           />
+          <AmountHint text={amount} />
           {estimate !== null && (
             <span className="text-[11.5px] text-ink-3">
               {t("audFromRate", {

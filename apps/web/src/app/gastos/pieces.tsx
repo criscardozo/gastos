@@ -10,6 +10,7 @@
  * pill's markup to reach the logic. Nothing here changed.
  */
 
+import { AmountHint } from "@/components/ui/amount-hint";
 import { DateInput } from "@/components/ui/date-input";
 import { useId, useMemo, type ChangeEvent, type ReactNode } from "react";
 import { isArchived } from "@/lib/categories";
@@ -164,16 +165,29 @@ export function ExpenseFormFields({
       )}
       <DateInput
         value={form.date}
-        onChange={(value) => {
-          if (value !== "") setForm({ ...form, date: value, dateInvalid: false });
-        }}
-        onValidityChange={(valid) => {
-          if (valid === !form.dateInvalid) return;
-          setForm({ ...form, dateInvalid: !valid });
-        }}
+        // One setForm per event, each from the form as it is NOW. DateInput
+        // fires one callback or the other, never both (see its header): two
+        // spread-setters in one event is how WEB-41 lost every typed date.
+        onChange={(value) =>
+          setForm(
+            value !== ""
+              ? { ...form, date: value, dateInvalid: false }
+              : { ...form, dateInvalid: false },
+          )
+        }
+        onValidityChange={(valid) => setForm({ ...form, dateInvalid: !valid })}
         aria-label={tA11y("date")}
         className="rounded-[10px] border border-pill bg-bg px-2.5 py-2 text-[13.5px] font-semibold text-ink"
       />
+      {/* Why Guardar is off, on a line of its own under the row: the rows
+          these fields sit in wrap, and `order-last` keeps the words after
+          the buttons that follow this fragment (W-UI-41, W-UI-42). */}
+      <AmountHint text={form.amount} className="order-last basis-full" />
+      {form.dateInvalid === true && (
+        <span role="alert" className="order-last basis-full text-[11.5px] font-semibold text-over-text">
+          {tA11y("dateInvalid")}
+        </span>
+      )}
     </>
   );
 }

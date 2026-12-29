@@ -9,6 +9,7 @@
 // fourteen days drift across the month, so it takes one real date it falls due
 // and counts from there.
 
+import { AmountHint } from "@/components/ui/amount-hint";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -17,7 +18,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { CurrencyTag } from "@/components/ui/marks";
 import type { ServiceDoc } from "@/lib/firebase/converters";
 import type { ServiceInput } from "@/lib/firebase/mutations";
-import { centsToInput } from "@/lib/money";
+import { centsToInput, parseAmountToCents } from "@/lib/money";
 import { formRule, serviceFormInput, type ServiceForm } from "@/lib/service-form";
 import {
   SERVICE_INTERVALS,
@@ -106,9 +107,13 @@ export function ServiceDialog({
   // date under the rule it had, not today; out of it, the day is the
   // anchor's day, not whatever the day field held before.
   const changeInterval = (next: ServiceInterval) => {
+    // The date field is unmounted or remounted by this change, and a fresh
+    // one shows the stored date: whatever was half typed in the old one is
+    // gone, so its flag goes too. Left up, it locked Guardar under a valid
+    // date (2026-12-28 review, WEB-45).
+    setAnchorTyping(false);
     if (next === "fortnightly" && !fortnightly && rule !== null) {
       setAnchorDate(nextDueDate(rule, today));
-      setAnchorTyping(false);
     } else if (next !== "fortnightly" && fortnightly && rule !== null) {
       setDueDay(String(rule.dueDay));
     }
@@ -181,6 +186,11 @@ export function ServiceDialog({
               className={`${field} tnum`}
             />
           </label>
+          <AmountHint text={aud} className="col-span-2" />
+          {/* One line when both are wrong: it says the same thing. */}
+          {(aud.trim() === "" || parseAmountToCents(aud, locale) !== null) && (
+            <AmountHint text={usd} className="col-span-2" />
+          )}
         </div>
 
         <label className="flex flex-col gap-1.5">
@@ -209,7 +219,11 @@ export function ServiceDialog({
             <DateInput
               aria-label={t("anchorDate")}
               value={anchorDate}
-              onChange={setAnchorDate}
+              // onChange means "valid" (DateInput's contract).
+              onChange={(value) => {
+                setAnchorDate(value);
+                setAnchorTyping(false);
+              }}
               onValidityChange={(ok) => setAnchorTyping(!ok)}
               className={field}
             />

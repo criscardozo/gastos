@@ -632,6 +632,7 @@
     "period": "Period",
     "amount": "Amount",
     "openCalendar": "Open calendar",
-    "dateInvalid": "That date does not read: type it as DD/MM/YYYY."
+    "dateInvalid": "That date does not read: type it as DD/MM/YYYY.",
+    "amountInvalid": "That amount will not do: use a point for decimals, two at most (12.50)."
   }
 }

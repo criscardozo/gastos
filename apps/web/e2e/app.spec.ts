@@ -1503,6 +1503,62 @@ test("Servicios shows what was paid last month, to the cent", async ({ page, req
 // re-masked the text on every keystroke: a digit fixed in the middle shifted
 // the rest, a one-digit day could not be typed, backspace over "/" did
 // nothing. The field now keeps the text as typed and tidies it on blur.
+test("a date typed in the Gastos row is the date the expense is saved on", async ({ page }) => {
+  // WEB-41 (2026-12-28): for seventeen days every date TYPED here was thrown
+  // away — the keystroke that completed it fired two handlers, each writing
+  // the whole form from the same stale copy, and the second put the old date
+  // back. The typed-date test above ran on Datos, which has one handler.
+  const email = `e2e-typed-date-${Date.now()}@test.dev`;
+  await page.goto("/");
+  await page.waitForFunction(() => typeof window.__devSignIn === "function");
+  await page.evaluate((e) => window.__devSignIn!("Fecha Gastos", e), email);
+  await expect(page.getByText("¿Armamos el hogar?")).toBeVisible();
+  await page.getByText("Crear nuestro hogar").click();
+  await page.getByRole("button", { name: "Listo, a gastar con criterio" }).click();
+  await expect(page.getByText("Te queda")).toBeVisible({ timeout: 20_000 });
+  await page.goto("/gastos");
+
+  // Tomorrow in the household's timezone: inside the period that started
+  // today, and not the date the row starts on.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+  const [y, m, d] = today.split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+
+  const amount = page.getByPlaceholder("0.00").first();
+  const save = page.getByRole("button", { name: "Guardar", exact: true });
+  const date = page.getByLabel("Fecha").first();
+
+  // A third decimal is refused, and the row says so instead of only greying
+  // the button (W-UI-41).
+  await amount.fill("12.345");
+  await expect(page.getByText(/Ese monto no sirve/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await amount.fill("12.34");
+  await expect(page.getByText(/Ese monto no sirve/)).toHaveCount(0);
+
+  // Key by key, as a person types it: every prefix is not a date yet.
+  await date.click();
+  await date.press("ControlOrMeta+a");
+  await date.pressSequentially(dmy(tomorrow));
+  await date.blur();
+  await expect(date).toHaveValue(dmy(tomorrow));
+  await expect(save).toBeEnabled();
+  await save.click();
+
+  // Saved on tomorrow, so nothing is filed under today.
+  await expect(page.getByText("$12.34").first()).toBeVisible();
+  await expect(page.getByText("Hoy", { exact: true })).toHaveCount(0);
+
+  // Text that is not a date keeps Guardar off and says why (W-UI-42).
+  await amount.fill("5");
+  await date.click();
+  await date.press("ControlOrMeta+a");
+  await date.pressSequentially("31/02/2027");
+  await date.blur();
+  await expect(page.getByText(/Esa fecha no se entiende/)).toBeVisible();
+  await expect(save).toBeDisabled();
+});
+
 test("a date field takes a one-digit day and a fix in the middle", async ({ page }) => {
   const email = `e2e-datefield-${Date.now()}@test.dev`;
   await page.goto("/");
