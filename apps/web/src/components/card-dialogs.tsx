@@ -685,7 +685,7 @@ export function CardFeesDialog({
             value={rate}
             onChange={(e) => setRate(e.target.value)}
             inputMode="decimal"
-            placeholder="1514,50"
+            placeholder="1514.50"
             className={`${FIELD} tnum`}
           />
           <span className="text-[11.5px] text-ink-3">{t("fallbackRateHelp")}</span>

@@ -17,7 +17,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 
 import { Icon } from "@/components/ui/icon";
-import { CardMark } from "@/components/ui/marks";
+import { CARD_LABELS, CardMark } from "@/components/ui/marks";
 import { DismissedCharges } from "@/components/dismissed-charges";
 import { useDbWrite } from "@/components/use-db-write";
 import {
@@ -169,7 +169,9 @@ export function CardChargesInbox({
                     key={value}
                     type="button"
                     aria-pressed={brand === value}
-                    aria-label={value}
+                    // The brand's name, not its id: a screen reader said
+                    // "visa" and "mastercard" (2026-12-28 review, W-UI-44).
+                    aria-label={CARD_LABELS[value]}
                     onClick={() =>
                       setBrands((prev) => ({ ...prev, [charge.id]: value }))
                     }

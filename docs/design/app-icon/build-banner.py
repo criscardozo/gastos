@@ -45,9 +45,14 @@ PNG_HEIGHT = 320  # 2x of the 160 a 360-wide README image needs, with room
 
 def wordmark(text: str, fill: str, x: float, baseline: float) -> tuple[str, float]:
     """`text` as filled paths, and how wide it came out."""
-    from fontTools.pens.svgPathPen import SVGPathPen
-    from fontTools.ttLib import TTFont
-    from fontTools.varLib.instancer import instantiateVariableFont
+    try:
+        from fontTools.pens.svgPathPen import SVGPathPen
+        from fontTools.ttLib import TTFont
+        from fontTools.varLib.instancer import instantiateVariableFont
+    except ModuleNotFoundError:
+        raise SystemExit(
+            "fonttools is not installed for this python: see draw-source.py's header."
+        ) from None
 
     font = instantiateVariableFont(TTFont(mark.FONT), {"wght": WORD_WEIGHT}, inplace=False)
     glyphs = font.getGlyphSet()
@@ -68,9 +73,10 @@ def wordmark(text: str, fill: str, x: float, baseline: float) -> tuple[str, floa
 
 
 def banner() -> str:
-    # The house's bounding box on the mark's 512 grid: centred, 318 x 263
-    # (draw-source.py). Scaled to the banner's height less its insets.
-    house_w, house_h = 318.0, 263.0
+    # The house's bounding box on the mark's 512 grid, from the file that
+    # draws it. Scaled to the banner's height less its insets.
+    x0, y0, x1, y1 = mark.HOUSE_BOX
+    house_w, house_h = x1 - x0, y1 - y0
     scale = (H - 2 * PAD) / house_h
     mark_w = house_w * scale
     place = (
@@ -106,11 +112,18 @@ def banner() -> str:
 def main() -> None:
     ASSETS.mkdir(parents=True, exist_ok=True)
     svg = ASSETS / "banner.svg"
-    svg.write_text(banner())
     png = ASSETS / "banner.png"
+    # Both or neither: the PNG is rendered from a scratch copy first, so a
+    # missing rsvg-convert cannot leave a new SVG beside an old PNG.
+    scratch = HERE / "out"
+    scratch.mkdir(exist_ok=True)
+    draft_svg, draft_png = scratch / "banner.svg", scratch / "banner.png"
+    draft_svg.write_text(banner())
     subprocess.run(
-        ["rsvg-convert", "-h", str(PNG_HEIGHT), str(svg), "-o", str(png)], check=True
+        ["rsvg-convert", "-h", str(PNG_HEIGHT), str(draft_svg), "-o", str(draft_png)], check=True
     )
+    svg.write_bytes(draft_svg.read_bytes())
+    png.write_bytes(draft_png.read_bytes())
     for path in (svg, png):
         print(f"  {path.relative_to(REPO)}")
 

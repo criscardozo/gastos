@@ -41,8 +41,15 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // (scripts/project.json, lib/credentials.mjs). This file kept its own copy of
 // both, which is the duplication the lib exists to remove (2026-12-10 review,
 // INF-16).
-const project = loadProject({ required: ["projectId", "firebaseDir"] });
-const PROJECT_ID = project.config.projectId;
+// Loaded lazily, inside `run()`: at module level a broken project.json came
+// out as a stack trace instead of the message, and took `--help` with it
+// (2026-12-28 review, INF-44).
+let project;
+let PROJECT_ID;
+function loadConfig() {
+  project = loadProject({ required: ["projectId", "firebaseDir"] });
+  PROJECT_ID = project.config.projectId;
+}
 const fix = process.argv.includes("--fix");
 
 /** `date + 1` as a calendar date, with no timezone anywhere near it. */
@@ -79,6 +86,7 @@ async function confirmFix() {
 }
 
 async function main() {
+  loadConfig();
   if (fix) await confirmFix();
   // The credential decides which project this touches, so it is what gets
   // checked — not PROJECT_ID, which is a constant somebody could have edited

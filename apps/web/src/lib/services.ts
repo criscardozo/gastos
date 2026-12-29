@@ -419,7 +419,9 @@ export function unmatchedServiceExpenses<T extends ChargeLike>(
         !known.has(nameKey(e.note)),
     )
     .sort((a, b) =>
-      a.date === b.date ? a.id.localeCompare(b.id) : b.date.localeCompare(a.date),
+      // Plain comparison, not localeCompare: ids are ASCII, and Swift's `<`
+      // is the other half of this order (2026-12-28 review, IOS-49).
+      a.date === b.date ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.date < b.date ? 1 : -1,
     );
 }
 

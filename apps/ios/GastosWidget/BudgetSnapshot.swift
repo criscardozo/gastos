@@ -83,6 +83,8 @@ struct BudgetSnapshot: Codable {
     /// Whole-dollar short form for the Lock Screen circular family ("$288").
     var shortRemaining: String {
         let dollars = Int((Double(remainingCents) / 100.0).rounded())
-        return "$\(dollars)"
+        // The sign before the symbol, as everywhere else in the app: over
+        // budget this read "$-12" (2026-12-28 review, I-UI-41).
+        return dollars < 0 ? "-$\(-dollars)" : "$\(dollars)"
     }
 }

@@ -46,8 +46,9 @@ var DEFAULT_QUERY =
 var DEFAULT_LOOKBACK_DAYS = 7;
 
 /**
- * The date of this code, written into the heartbeat. Pasted by hand into Apps
- * Script, the script could be any version: this says which one is running.
+ * The date of this code, written into the heartbeat. What runs in Apps Script
+ * is whatever was last published (`pnpm ingest:push`), which need not be what
+ * is in the repo: this says which one is running.
  * Change it with every edit to this file, parse.js, config.js or ping.js.
  */
 var INGEST_VERSION = "2026-12-29";

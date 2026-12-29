@@ -2,7 +2,7 @@
  * Whether a manual "run now" request counts as current.
  *
  * Plain ES5-ish JavaScript, like parse.js and config.js: the same source is
- * pasted into the Apps Script project and imported by the vitest suite here.
+ * pushed into the Apps Script project and imported by the vitest suite here.
  *
  * The apps cannot reach the mailbox, so the button stamps
  * `households/{id}.ingestRequestedAt` — a write only a member can make, with

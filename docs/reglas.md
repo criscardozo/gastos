@@ -40,6 +40,7 @@ era suyo ni hacía falta se borró.
 | 22/10/2026 | Kyber se retira; Gastos se queda con todo lo que usaba. |
 | 23/10/2026 | La CI vuelve, porque en un repo público cuesta cero. Fuera la regla de «sin subagentes», que no era suya. |
 | 11/12/2026 | Sobre la revisión del 10/12: «hace todas las tandas». `tar` salta a la major 8. El backup local se saca: «que solo quede en github». Los pesos siguen sin separador de miles. La hoja de gastos recurrentes ya no se abre sola. |
+| 29/12/2026 | Sobre la revisión del 28/12: «hace las 4 tandas». Las puertas de las reglas de períodos, «cerralas». Un cargo que llega por notificación espera unos minutos antes de que una regla lo cargue. El chip de recurrentes solo cuando hay algo que responder. Dependabot sin actualizaciones automáticas (quedan las alertas). |
 | 28/12/2026 | Ícono nuevo, «algo simple y directo»: la casa con un signo de pesos, centrado (la variante F2 de los bocetos). |
 | 26/10/2026 | El banco dejó de mandar los mails. Los cargos llegan desde la notificación de BBVA (acción «Cargo del banco» en Atajos): un miembro puede crear un cargo, con la forma validada por las reglas; y la deduplicación es por mismo USD, misma tarjeta y misma fecha, aceptando que dos compras idénticas el mismo día queden como una. |
 

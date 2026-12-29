@@ -22,7 +22,7 @@ project's $0 infrastructure rule leaves no room for Cloud Functions or a server.
 | File | Role |
 |---|---|
 | `parse.js` | Pure parsing of one email. Shared verbatim between Apps Script and the vitest suite here — this is the risky part, so it is the tested part. |
-| `Code.gs` | The sweep: Gmail search → parse → Firestore create, plus the processed-message memory. Every run it finishes ends by stamping `households/{id}/ingestStatus/latest` (`ranAt`, `imported`, and `version` — `INGEST_VERSION` at the top of the file, a date to bump with every edit, which is the only way to tell which copy is pasted), which the apps read to say when the trigger has stopped — see `shared/schema.md`. Until the pasted copy has this, the apps say nothing either way. |
+| `Code.gs` | The sweep: Gmail search → parse → Firestore create, plus the processed-message memory. Every run it finishes ends by stamping `households/{id}/ingestStatus/latest` (`ranAt`, `imported`, and `version` — `INGEST_VERSION` at the top of the file, a date to bump with every edit, which is the only way to tell which copy is published), which the apps read to say when the trigger has stopped — see `shared/schema.md`. Until the published copy has this, the apps say nothing either way. |
 | `config.js` | Repairs the service-account key on its way out of the Script Properties box, which is where this setup most often breaks. Tested, for the same reason. |
 | `ping.js` | Whether a manual "traer ahora" request counts as current — the entire safety of the public endpoint is that comparison —, the 30-second throttle that answers the public URL before it spends a token or a read, and the 36-hour cap on how old an email may be to be filed. Apart from `Code.gs` so they are tested. |
 | `appsscript.json` | The project manifest, pinning the OAuth scopes to **read-only** Gmail plus outbound HTTPS. Without it Apps Script asks for full mailbox access; with it the script cannot modify or delete a single email even by accident. |
@@ -134,8 +134,8 @@ Gmail search plus a couple of HTTPS calls.
 Without this, a charge shows up within fifteen minutes. With it, the apps can
 ask for a run immediately.
 
-9. Paste `ping.js` and the current `Code.gs` (see step 2 — this is the part
-   people miss), then **Deploy → New deployment → Web app**. Execute as *me*,
+9. With the current code in the project (`pnpm ingest:push`, step 2),
+   **Deploy → New deployment → Web app**. Execute as *me*,
    access **Anyone**. Copy the `/exec` URL.
 
    Already deployed once? `pnpm ingest:push` publishes the new version on the
@@ -182,7 +182,7 @@ subject (so a thread label would hide every later charge):
    paired with a `newer_than:Nd` search. Ids are remembered when an email is not
    a purchase notice (a reversal, a statement), so nothing is re-parsed forever.
    A purchase notice the parser cannot read is NOT remembered: the run fails
-   and reads it again every 15 minutes, until a fixed `parse.js` is pasted or
+   and reads it again every 15 minutes, until a fixed `parse.js` is published (`pnpm ingest:push`) or
    36 hours pass. Past 36 hours it is dropped, and the run's log counts it as
    "purchase notice(s) past 36 h" and warns "expired unread".
 2. **The document id is built from the charge** — `bbva-<date>-<usdCents>-<card>`
@@ -233,4 +233,4 @@ stopped every charge with nothing saying so.
 
 Run `debugLatest`, look at the logged text, and adjust the regexes in
 `parse.js` (the tests here will tell you if the old cases break). Once the new
-`parse.js` is pasted into the script, the next run reads the held messages.
+`parse.js` is published (`pnpm ingest:push`), the next run reads the held messages.

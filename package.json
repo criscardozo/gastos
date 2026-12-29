@@ -22,7 +22,7 @@
     "version:set": "node scripts/set-version.mjs",
     "install:ios": "node scripts/install-ios.mjs",
     "rules:drift": "node scripts/check-rules-drift.mjs",
-    "test:scripts": "node --test 'scripts/test/*.test.mjs' && python3 -m unittest discover -q -s design-system -p 'test_*.py'"
+    "test:scripts": "node --test 'scripts/test/*.test.mjs' && python3 -m unittest discover -q -s design-system -p 'test_*.py' && python3 docs/design/app-icon/build-icon.py --check"
   },
   "devDependencies": {
     "firebase-admin": "^14.5.0"

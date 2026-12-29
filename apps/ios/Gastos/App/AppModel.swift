@@ -554,6 +554,14 @@ final class AppModel {
             guard let self else { return }
             if let profile {
                 self.creatingProfile = false
+                // The signing-expiry warnings are scheduled at launch, before
+                // this arrives, so they were always written in Spanish. Once
+                // the language is known — and whenever it changes — they are
+                // scheduled again in it (2026-12-28 review, I-UI-42).
+                if self.userProfile?.language != profile.language {
+                    let l10n = L10n.resolve(userLanguage: profile.language)
+                    Task { await SigningExpiryService.scheduleWarnings(l10n: l10n) }
+                }
                 self.userProfile = profile
                 if let householdId = profile.householdId {
                     self.attachHousehold(id: householdId)

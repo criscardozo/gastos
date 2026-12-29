@@ -2,8 +2,11 @@
 """Draw the two source drawings, ./source/icon-light.svg and icon-dark.svg.
 
 Run:  python3 docs/design/app-icon/draw-source.py
-Needs `fonttools` (pip install fonttools). Then run build-icon.py, which turns
-the drawings into every shipped icon.
+Needs `fonttools`, which Homebrew's python will not `pip install` globally:
+    python3 -m venv /tmp/icon-venv && /tmp/icon-venv/bin/pip install fonttools
+    /tmp/icon-venv/bin/python docs/design/app-icon/draw-source.py
+Then run build-icon.py (every shipped icon) and build-banner.py (the README
+banner) — all three, in that order, whenever the mark changes.
 
 The mark (Cristian, 28/12/2026: «algo simple y directo» — the house, with a
 peso sign): a house and, cut into it, a "$". It replaced a house under a budget
@@ -37,6 +40,9 @@ CENTRE = CANVAS / 2
 
 # The house on the 512 grid, its bounding box centred on the canvas: 97..415
 # across (the roof's round caps) and 124.5..387.5 down (roof apex to floor).
+# HOUSE_BOX is that box (x0, y0, x1, y1) for whoever lays the mark out — the
+# banner does — so nobody types its width and height a second time.
+HOUSE_BOX = (97.0, 124.5, 415.0, 387.5)
 ROOF_STROKE = 42
 ROOF = "M118 263.5 L256 145.5 L394 263.5"
 ROOF_FILL = "150,257.5 256,163.5 362,257.5"
@@ -49,9 +55,10 @@ REACH = 160.0
 
 # The sign: cap size in canvas units, and how far below the house's box centre
 # its ink is centred. Dead centre put it up under the roof's apex, where the
-# house is narrowest; 15.6 is the distance to the house's centre of AREA
-# (measured from a render: 276.1 against a box centre of 260.5), which is where
-# the eye puts the middle of a shape that is heavier at the bottom.
+# house is narrowest; 15.6 is the distance from the box centre to the house's
+# centre of AREA (measured from a render, before the house was moved to the
+# canvas centre: 276.1 against 260.5), which is where the eye puts the middle
+# of a shape that is heavier at the bottom.
 SIGN_SIZE = 150
 SIGN_DROP = 15.6
 SIGN_WEIGHT = 800
@@ -68,10 +75,17 @@ def house(fill: str) -> str:
 
 def sign(fill: str) -> str:
     """Outfit's "$" as a path, its ink centred where the docstring says."""
-    from fontTools.pens.boundsPen import BoundsPen
-    from fontTools.pens.svgPathPen import SVGPathPen
-    from fontTools.ttLib import TTFont
-    from fontTools.varLib.instancer import instantiateVariableFont
+    try:
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.svgPathPen import SVGPathPen
+        from fontTools.ttLib import TTFont
+        from fontTools.varLib.instancer import instantiateVariableFont
+    except ModuleNotFoundError:
+        raise SystemExit(
+            "fonttools is not installed for this python. It draws the \"$\" from the app's font.\n"
+            "  python3 -m venv /tmp/icon-venv && /tmp/icon-venv/bin/pip install fonttools\n"
+            "  then run this script with /tmp/icon-venv/bin/python"
+        ) from None
 
     font = instantiateVariableFont(TTFont(FONT), {"wght": SIGN_WEIGHT}, inplace=False)
     glyphs = font.getGlyphSet()

@@ -25,6 +25,7 @@ moves them; what this adds is only what each destination needs:
   needs the art scaled in — which the previous mark, a gauge spanning the
   whole tile, did.
 """
+import importlib.util
 import json
 import re
 import subprocess
@@ -102,10 +103,14 @@ def favicon_svg() -> str:
     )
 
 
-# The farthest point of the art from the canvas centre: the house's rounded
-# bottom corners. Kept equal to draw-source.py's REACH by hand — that file
-# cannot be imported under this name — and asserted against the safe areas.
-REACH = 160.0
+# The farthest point of the art from the canvas centre, from the file that
+# draws it (loaded by path: its name has a hyphen), and asserted against the
+# safe areas. It was a second copy of the number here until 29/12/2026.
+sys.dont_write_bytecode = True  # no __pycache__ beside the drawings
+_spec = importlib.util.spec_from_file_location("draw_source", HERE / "draw-source.py")
+_draw_source = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_draw_source)
+REACH = _draw_source.REACH
 WATCH_RADIUS = 256.0  # watchOS crops to the inscribed circle
 MASKABLE_RADIUS = 204.8  # a maskable icon's safe zone: 80% of the canvas
 assert REACH < MASKABLE_RADIUS < WATCH_RADIUS, "the art no longer fits its safe areas"
@@ -266,7 +271,31 @@ def render(name: str, size: int) -> Path:
     return png
 
 
+def check() -> int:
+    """Whether the committed TEXT outputs are what the drawings give now.
+
+    The five SVGs and the web's inlined art need neither rsvg-convert nor
+    fonttools, so this runs anywhere, CI included (`pnpm test:scripts`). It is
+    the guard the icon chain lacked: three scripts run by hand in order, and
+    the README banner sat two marks behind because one of them had stopped
+    running and nothing noticed (2026-12-28 review, INF-50). A stale PNG is
+    not caught here; a drawing changed without re-running this script is.
+    """
+    stale = [
+        dest
+        for dest, build in {**VECTORS, WEB_ART: web_art}.items()
+        if not (REPO / dest).exists() or (REPO / dest).read_text() != build()
+    ]
+    for dest in stale:
+        print(f"  stale: {dest}")
+    if stale:
+        print("Run docs/design/app-icon/build-icon.py to regenerate the icons.")
+    return 1 if stale else 0
+
+
 def main() -> None:
+    if "--check" in sys.argv[1:]:
+        sys.exit(check())
     OUT.mkdir(parents=True, exist_ok=True)
     # Any argument renders previews only, without touching the shipped files.
     if len(sys.argv) > 1:

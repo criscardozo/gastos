@@ -73,7 +73,7 @@ extension AppModel {
                 // and tried again, as the web does (providers.tsx). Usually a
                 // blip; nothing else would bring this back round on its own.
                 self.materializing = false
-                self.readError = "periodBudgets: what the last period left over could not be read, so the new one waits"
+                self.readError = self.l10n.t("error.read.carryover")
                 try? await Task.sleep(for: .seconds(Self.carryoverRetrySeconds))
                 self.materializeIfNeeded()
                 return
@@ -245,7 +245,7 @@ extension AppModel {
                 previousAmountCents: current.amountCents,
                 spentCents: spent
             ) else {
-                self.readError = "periodBudgets: what this period has left could not be read, so the next one was not started"
+                self.readError = self.l10n.t("error.read.startEarly")
                 return
             }
             try await self.firestore.startPeriodEarly(

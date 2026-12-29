@@ -21,10 +21,25 @@ struct BudgetProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<BudgetEntry>) -> Void) {
         // Data changes arrive via reloadAllTimelines() from the app; the
         // hourly policy just keeps the "days left" line honest overnight.
-        let entry = BudgetEntry(date: Date(), snapshot: BudgetSnapshot.load())
-        let next = Calendar.current.date(byAdding: .hour, value: 1, to: Date())
-            ?? Date().addingTimeInterval(3600)
-        completion(Timeline(entries: [entry], policy: .after(next)))
+        let snapshot = BudgetSnapshot.load()
+        let now = Date()
+        var entries = [BudgetEntry(date: now, snapshot: snapshot)]
+        // A second entry at the household's next midnight, so "days left" and
+        // the ended state turn over on the minute instead of up to an hour
+        // late (2026-12-28 review, IOS-53). Same snapshot: only the day moved.
+        if let snapshot, let zone = TimeZone(identifier: snapshot.timezone) {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            if let midnight = calendar.nextDate(
+                after: now, matching: DateComponents(hour: 0, minute: 0, second: 0),
+                matchingPolicy: .nextTime
+            ) {
+                entries.append(BudgetEntry(date: midnight, snapshot: snapshot))
+            }
+        }
+        let next = Calendar.current.date(byAdding: .hour, value: 1, to: now)
+            ?? now.addingTimeInterval(3600)
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
 }
 

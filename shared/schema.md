@@ -90,13 +90,14 @@ One doc per materialized period. **Doc ID = `startDate`** (`YYYY-MM-DD`) → ide
 materialization (two clients racing write identical content). Periods chain: each new period
 starts the day after the previous `endDate`. A period that was answered
 (`confirmedAt`) is an immutable historical record of what the budget was (amount +
-weekly/fortnightly); one nobody has answered yet can be deleted, which stretching below
-needs.
+weekly/fortnightly), and its figures can only be changed while it is recent (the rules'
+three-day fence, since 2026-12-29); one nobody has answered yet can be deleted while it is
+recent too (since 2026-12-11), which stretching below needs.
 
 | Field | Type | Notes |
 |---|---|---|
 | `startDate` | string `YYYY-MM-DD` | Equals the doc ID |
-| `endDate` | string `YYYY-MM-DD` | Inclusive. `startDate + (7 or 14) − 1` days |
+| `endDate` | string `YYYY-MM-DD` | Inclusive. `startDate + (7 or 14) − 1` days when created; the three sanctioned moves below change it afterwards |
 | `period` | `"weekly"` \| `"fortnightly"` | Type this period was created with |
 | `amountCents` | int | This period's **effective** budget — anything carried over from the previous period is already inside it |
 | `rolloverCents` | int \| absent | How much of `amountCents` was carried in. Signed: an overspent period carries its deficit forward. Absent ⇒ 0. Explanation only; nothing sums it |
@@ -179,6 +180,10 @@ Rules of the chain:
   everywhere else: days given up would belong to no period at all, so every
   expense logged in them would vanish from every total. Bounded to 31 days from
   `startDate`, past which the date is a typo rather than a stretch.
+
+  The arithmetic is `stretchPeriodTo`; the rules enforce only the shape (end
+  date strictly later, everything else identical) and the same three-day fence
+  as extending, since 2026-12-02.
 - **Starting the next period early** is the third, and the only one that moves an
   `endDate` BACK. Asked for on a Sunday (2026-09-27), in a household whose weeks
   run Monday to Sunday: start the new week today instead of waiting. The period
@@ -205,9 +210,6 @@ Rules of the chain:
   within three days of the server clock, so a settled period from the past
   cannot be cut short and its expenses handed to something else.
 
-  The arithmetic is `stretchPeriodTo`; the rules enforce only the shape (end
-  date strictly later, everything else identical) and the same three-day fence
-  as extending, since 2026-12-02.
 - Changing `defaultBudget` affects only future, not-yet-materialized periods.
 - **Clients listen to the most recent 26 periods, not all of them** — half a
   year of weeks, a year of fortnights, and the same number on both so they
@@ -387,7 +389,7 @@ what lets the apps say so.
 |---|---|---|
 | `ranAt` | timestamp | When the last run FINISHED, written at its end. A run that dies half way does not write it, which is the point |
 | `imported` | int | How many charges that run filed. Informational |
-| `version` | string | `INGEST_VERSION` in Code.gs, the date of the code that ran. The script is pasted into Apps Script by hand, so this is the only way to tell which code is actually live. Informational; absent before 2026-12-02 |
+| `version` | string | `INGEST_VERSION` in Code.gs, the date of the code that ran. What runs in Apps Script is whatever was last published (`pnpm ingest:push`), so this is the only way to tell which code is actually live. Informational; absent before 2026-12-02 |
 
 **Who writes this.** Only the ingestion, with the same service-account key as
 `bankCharges` (rules do not apply to it). Read-only from every client: a member

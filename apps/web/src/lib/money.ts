@@ -11,7 +11,7 @@
 // is why the `locale` parameters below are kept but unused — every caller
 // passes one, and dates still follow it (lib/dates.ts).
 //
-// iOS still writes es-AR until it is moved too.
+// iOS writes the same way (MoneyFormatter.swift: en_AU, no grouping).
 const NUMBER_LOCALE = "en-AU";
 
 /** Strip the space some locales put between the symbol and the digits

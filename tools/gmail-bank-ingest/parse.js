@@ -1,7 +1,7 @@
 /**
  * Parsing the bank's "Novedades de tus transacciones" notification.
  *
- * This file is plain ES5-ish JavaScript on purpose: the SAME source is pasted
+ * This file is plain ES5-ish JavaScript on purpose: the SAME source is pushed
  * into the Apps Script project (which concatenates its files, so these become
  * globals for Code.gs) and imported by the vitest suite in this folder. The
  * CommonJS export at the bottom is guarded, because `module` does not exist in

@@ -67,7 +67,9 @@ struct ServicesView: View {
                             // While a charge is still owed, not only when
                             // there is none: a fortnightly bill's second
                             // payment can come in under the bill's wording too.
-                            candidates: store.statuses[service.id]?.waiting == true
+                            // And not when this month's expenses could not
+                            // be read: there is nothing to offer from.
+                            candidates: !store.monthFailed && store.statuses[service.id]?.waiting == true
                                 ? store.unmatchedExpenses : [],
                             onLink: { expense in
                                 store.linkExpense(expense, to: service, model: model)
@@ -428,6 +430,7 @@ final class ServicesStore {
     private func recompute() {
         statuses = ServiceLogic.statuses(services: services, expenses: monthExpenses, year: year, month: month)
         totals = ServiceLogic.monthTotals(services: services, statuses: statuses)
+        unmatchedExpenses = ServiceLogic.unmatchedExpenses(services: services, expenses: monthExpenses)
     }
 
     func sorted(today: CalendarDate) -> [ServiceDoc] {
@@ -498,9 +501,8 @@ final class ServicesStore {
     /// alert the rest of the app raises.
     /// Servicios expenses of the month that name no service — offered beside
     /// whichever service is still waiting. See ServiceLogic.unmatchedExpenses.
-    var unmatchedExpenses: [Expense] {
-        ServiceLogic.unmatchedExpenses(services: services, expenses: monthExpenses)
-    }
+    /// Worked out in `recompute`, like `statuses`: it was read once per row.
+    private(set) var unmatchedExpenses: [Expense] = []
 
     /// Point an expense's note at a service. Renaming the note IS the link.
     ///

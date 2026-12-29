@@ -1937,6 +1937,40 @@
         }
       }
     },
+    "error.read.carryover": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the last period left over could not be read, so the new one waits. It will be tried again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer cuánto sobró del período anterior, así que el nuevo espera. Se vuelve a intentar solo."
+          }
+        }
+      }
+    },
+    "error.read.startEarly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What this period has left could not be read, so the next one was not started. Try again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer cuánto queda de este período, así que el próximo no arrancó. Probá de nuevo."
+          }
+        }
+      }
+    },
     "extendPeriod.addAmount": {
       "extractionState": "manual",
       "localizations": {

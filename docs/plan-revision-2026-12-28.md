@@ -269,3 +269,41 @@ INF-41, INF-42, INF-43, INF-52, OPS-11.
    o únicamente cuando hay algo que responder?
 5. **OPS-12:** ¿apago del todo las actualizaciones automáticas de Dependabot
    (quedan las alertas) para que no fallen en la lista de corridas?
+
+## 8. Qué se hizo (29/12/2026)
+
+Cristian, 29/12/2026: «hace las 4 tandas», con estas respuestas a la sección
+7: las dos puertas de las reglas, «cerralas»; la espera de IOS-42, sí; el chip
+solo cuando hay algo que responder, sí; apagar las actualizaciones de
+Dependabot, sí.
+
+"Con test" quiere decir que el test se vio fallar con el error puesto de nuevo
+donde se indica.
+
+| Tanda | Versión | Puntos |
+|---|---|---|
+| 1 | v1.20.3 | WEB-41 (E2E nuevo; visto fallar con el comportamiento viejo), WEB-42, WEB-45, WEB-46, W-UI-41, W-UI-42. `DateInput` ahora tiene un contrato: una sola llamada por evento |
+| 2 | v1.20.4 + reglas | IOS-42 (espera de 120 s, vectores `held`, las dos plataformas), IOS-41, WEB-43 / IOS-43 (`reopensCharge`, vectores), WEB-44, IOS-45, I-UI-44, IOS-50, INF-45 (test de reglas; visto fallar) |
+| 3 | v1.20.5 + reglas + ingesta | INF-41 (`bothSources`: vectores, ingesta, iOS, rama de reglas con test, esquema), INF-42 / INF-43 / INF-52 (módulo con tests), IOS-44, IOS-46, IOS-47, IOS-48 (vectores de selección de período), OPS-11, OPS-12 |
+| 4 | v1.20.6 + reglas + ingesta | INF-44, INF-47, INF-48, INF-49, INF-50 (`build-icon.py --check` en `test:scripts`; visto fallar con un dibujo cambiado), INF-51, INF-53, INF-54, INF-55, WEB-47, WEB-49, WEB-50, W-UI-43, W-UI-44, IOS-49, IOS-51, IOS-52, IOS-53, I-UI-41, I-UI-42, I-UI-43 |
+
+**No se hizo:**
+
+- **INF-46** (crear un período viejo): no se puede cerrar con una valla de
+  fecha. Al volver después de semanas, la app crea de una vez todos los
+  períodos intermedios, que son viejos por definición, y la valla rompería
+  justo esa cadena. Quedó dicho en las reglas. INF-45 sí se cerró.
+- **WEB-48** (cebar el total de un período pasado desde una lectura parcial
+  de la caché): pide que los listeners de la web expongan si el dato vino de
+  la caché, que hoy no lo hacen. El efecto es una barra baja hasta 60 s.
+
+**Alertas de Dependabot:** `vite`, `semver` 6 y `hono` volvieron a versiones
+corregidas; `zod` (llega con clasp) y `unzipper` se descartaron con el motivo
+anotado en `pnpm-workspace.yaml`. Las actualizaciones automáticas quedaron
+apagadas; las alertas siguen llegando.
+
+**No verificado en un dispositivo real:** IOS-41, IOS-42, IOS-44, IOS-45,
+IOS-46, IOS-47, IOS-48 e IOS-53 dependen de un cambio de período, de tiempos
+entre dos automatizaciones o de una lectura rechazada, que el simulador no
+provoca. La lógica que se pudo sacar a `Core` tiene test o vector; el resto
+compila. INF-41 no se probó contra el mail real del banco, que hoy no llega.

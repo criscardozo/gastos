@@ -1,7 +1,7 @@
 /**
  * Reading the service-account key out of a Script Property.
  *
- * Plain ES5-ish JavaScript, like parse.js: the same source is pasted into the
+ * Plain ES5-ish JavaScript, like parse.js: the same source is pushed into the
  * Apps Script project and imported by the vitest suite here.
  *
  * Getting a PEM through the Script Properties UI is the single most fragile

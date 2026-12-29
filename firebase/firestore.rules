@@ -761,7 +761,7 @@ service cloud.firestore {
           && data.keys().hasAll(['date', 'detail', 'card', 'usdCents', 'createdBy', 'createdAt', 'updatedAt'])
           // Both optional, because every charge written before them exists
           // without them. They default in OPPOSITE directions on the client —
-          // see the field notes at the top of this file.
+          // see cardCharges in shared/schema.md.
           && (!('digital' in data) || data.digital is bool)
           && (!('verified' in data) || data.verified is bool)
           && isCalendarDate(data.date)

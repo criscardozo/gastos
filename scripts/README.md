@@ -20,10 +20,10 @@ file can carry settings no script reads yet.
 | key | type | read by | meaning |
 | --- | --- | --- | --- |
 | `name` | string | backup, run-rules-tests | Short lowercase label. Names dump files (`<name>-<source>-<stamp>.json`) and temp dirs. |
-| `projectId` | string | backup, restore, check-rules-drift | The production Firebase project. A service-account key for any other project is refused. |
+| `projectId` | string | backup, restore, check-rules-drift, check-periods | The production Firebase project. A service-account key for any other project is refused. |
 | `emulatorProjectId` | string | backup, restore | The id `pnpm emulators` runs under. May equal `projectId` on purpose: rules whose `get()` must resolve in the real namespace need the real id. |
 | `rulesTestsProjectId` | string | run-rules-tests | The id the rules suite runs the emulator under. |
-| `firebaseDir` | path | backup, restore, check-rules-drift, run-rules-tests | Directory holding `firebase.json`, `firestore.rules`, `firestore.indexes.json` and the gitignored `service-account.json`. Relative to the repo root. |
+| `firebaseDir` | path | backup, restore, check-rules-drift, check-periods, run-rules-tests | Directory holding `firebase.json`, `firestore.rules`, `firestore.indexes.json` and the gitignored `service-account.json`. Relative to the repo root. |
 | `rulesTestsDir` | path | run-rules-tests | The rules-tests workspace: `firebase-tools` and `vitest` resolve from there, and `vitest run` runs there. |
 | `restore.legacyIsoTimestamps` | boolean, optional | restore | `true` only for a project with real dumps from before the tagged format. Enables the legacy heuristic for dumps without a `format` field. Absent means the heuristic does not exist. |
 | `bundleId` | string | install-ios | The app's bundle identifier. Its provisioning profiles are matched on the identifier entitlement, exactly and by prefix — never as a substring. |
@@ -34,6 +34,7 @@ file can carry settings no script reads yet.
 | `webManifest` | path, optional | set-version | The web app's `package.json`. Defaults to `apps/web/package.json`. |
 | `iosProject` | path, optional | set-version | The XcodeGen project. Defaults to `apps/ios/project.yml`. |
 | `webDir` | path, optional | verify-pwa | The web workspace, where Playwright is resolved from. Defaults to `apps/web`. |
+| `ingest` | object | push-ingest | `scriptId` (the Apps Script project), `dir`, `files` (repo name → name in the project) and `deploymentIds` — EVERY web app deployment a client calls; one left out keeps serving old code. |
 | `pwa` | object | verify-pwa | `port`, `entry`, `precachedRoutes`, `minStaticAssets`, `offlineText`, `deepRoute`, and optionally `signedOutText`. All of it is product identity: the routes, the copy on screen, the port. |
 
 `firebase.json` must declare `emulators.firestore.port`: the scripts take the
@@ -57,6 +58,9 @@ the private `criscardozo/my-apps-backups` runs. Their own tests:
 | `verify-pwa.mjs` | the `pwa` block, webDir | `PWA_BASE_URL` overrides the host. Needs a PRODUCTION server already running: against a dev server the worker never registers and the check passes without testing anything. |
 | `install-ios.mjs` | bundleId, iosScheme, iosDir, iosDevice, webManifest | Sets the app's profiles aside, builds, and refuses to install unless the reissued signature has over a day left AND the built bundle shows the declared version. Puts the profiles back only when the build fails. |
 | `install-ios-bg.sh` | iosDevice | Nothing. Runs `pnpm install:ios` in the background and returns at once — the dotfiles' `upd` calls it after every full run. Skips when the phone is not `available`/`connected` (as a word: `unavailable` does not count) or another install holds the lock; a lock whose PID is gone is cleared. Reports by macOS notification; the output goes to `~/Library/Logs/gastos-install-ios.log`. |
+| `check-periods.mjs` | projectId, firebaseDir | `GOOGLE_APPLICATION_CREDENTIALS`. Reads production's period chain and reports gaps and overlaps; `--fix` deletes, after a production backup under a day old and the project id typed. |
+| `push-ingest.mjs` | `ingest` | Publishes `tools/gmail-bank-ingest` with clasp (logged in once per machine). `--dry-run` shows what would go. Says HALF PUBLISHED and exits 1 when a web app deployment did not move; safe to run again. |
+| `seed-emulator.mjs` | — | Fills the local emulator (`pnpm emulators`) with a household, expenses, charges and cards for the signed-in dev user. Emulator only: it talks to the emulator's own REST endpoints. |
 | `check-rules-drift.mjs` | projectId, firebaseDir | `GOOGLE_APPLICATION_CREDENTIALS`. Exit 1 when the deployed ruleset differs from `firestore.rules`. |
 | `run-rules-tests.mjs` | name, rulesTestsProjectId, firebaseDir, rulesTestsDir | `FIRESTORE_EMULATOR_PORT` to pin a port (busy means stop, not move). |
 

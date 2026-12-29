@@ -72,6 +72,16 @@ describe("parseAmountToCents on what a person types", () => {
       expect(parseAmountToCents("99,999.99", locale)).toBe(9999999);
     });
 
+    it(`${locale}: a comma before three digits groups, where a point is refused — on purpose`, () => {
+      // The two spellings are a thousand times apart since "12.345" stopped
+      // being rounded (WEB-22), and that is the documented rule, not an
+      // accident: the point is the decimal mark, so three digits after it is
+      // one decimal too many; the comma is the mark amounts were grouped with
+      // until 2026-10-02, so three digits after it is a thousand.
+      expect(parseAmountToCents("12,345", locale)).toBe(1234500);
+      expect(parseAmountToCents("12.345", locale)).toBeNull();
+    });
+
     it(`${locale}: rejects an amount the security rules would refuse anyway`, () => {
       expect(parseAmountToCents("100000", locale)).toBe(MAX_AMOUNT_CENTS);
       expect(parseAmountToCents("100000.01", locale)).toBeNull();
