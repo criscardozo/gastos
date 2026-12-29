@@ -139,6 +139,7 @@ final class BankNotificationTests: XCTestCase {
                 let name: String
                 let filing: BankNotification.FilingSource
                 let neighbourSource: String?
+                let bothSources: Bool
                 let expected: Bool
             }
             struct Group: Decodable { let cases: [Case] }
@@ -152,7 +153,9 @@ final class BankNotificationTests: XCTestCase {
         XCTAssertGreaterThan(vectors.neighbourIsSamePurchase.cases.count, 3)
         for c in vectors.neighbourIsSamePurchase.cases {
             XCTAssertEqual(
-                BankNotification.neighbourIsSamePurchase(filing: c.filing, neighbourSource: c.neighbourSource),
+                BankNotification.neighbourIsSamePurchase(
+                    filing: c.filing, neighbourSource: c.neighbourSource, bothSources: c.bothSources
+                ),
                 c.expected, c.name
             )
         }

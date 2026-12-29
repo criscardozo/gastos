@@ -414,6 +414,14 @@ service cloud.firestore {
         // back. All on the server's clock; nothing else. Taking BOTH stamps
         // away together is allowed on purpose: that is the verification being
         // taken back, and the charge goes back to pending (2026-12-01).
+        //
+        // bothSources: the email and the notification have both reported this
+        // charge under its own day; the second to arrive says so. Only ever
+        // `true`, and on its own — it is what lets the next identical purchase
+        // on the day beside it be told from this one's late half (INF-41).
+        allow update: if isMember(householdId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bothSources'])
+          && request.resource.data.bothSources == true;
         allow update: if isMember(householdId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissedAt', 'ruleUndoneAt', 'assignedAt'])
           && (!('dismissedAt' in request.resource.data)

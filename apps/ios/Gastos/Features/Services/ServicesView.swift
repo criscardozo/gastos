@@ -102,6 +102,11 @@ struct ServicesView: View {
         // Left open across a month turn, it kept last month's statuses and
         // totals against this month's due dates (2026-12-10 review, IOS-29).
         .onChange(of: String(model.observedDay.prefix(7))) {
+            // Only while it is listening: this view stays in the hierarchy
+            // after `onDisappear` (pushed over, another tab), and restarting
+            // it there attached two listeners nothing would remove until it
+            // next appeared and left (2026-12-28 review, IOS-46).
+            guard store.isListening else { return }
             store.stop()
             store.start(householdId: model.household?.id, today: model.today, db: model.db)
         }
@@ -410,6 +415,7 @@ final class ServicesStore {
 
     private var serviceListener: ListenerRegistration?
     private var expenseListener: ListenerRegistration?
+    var isListening: Bool { serviceListener != nil }
     private var year = 2026
     private var month = 1
 

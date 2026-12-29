@@ -47,9 +47,18 @@ final class FirestoreService {
     /// Firestore delivers these on the main queue by default, which is where
     /// this class lives, so the annotation is a promise the code already
     /// kept — it just had not said so, and twelve call sites warned about it.
-    private func reportingCompletion() -> @Sendable (Error?) -> Void {
+    /// `acknowledged` runs when the SERVER has taken the write. For the
+    /// callers that then ask the server for a sum: asked straight after a
+    /// fire-and-forget write, the sum could come back without it (2026-12-28
+    /// review, IOS-44).
+    private func reportingCompletion(
+        acknowledged: (@MainActor @Sendable () -> Void)? = nil
+    ) -> @Sendable (Error?) -> Void {
         { [weak self] error in
-            guard let error else { return }
+            guard let error else {
+                if let acknowledged { MainActor.assumeIsolated { acknowledged() } }
+                return
+            }
             // assumeIsolated rather than a Task hop: Firestore delivers these
             // on the main queue, which is where this class lives, so the hop
             // would only delay the alert by a turn of the run loop for no gain.
@@ -976,12 +985,28 @@ final class FirestoreService {
         let ids = BankNotification.neighbourChargeIds(
             date: date, usdCents: charge.usdCents, cardLast4: charge.cardLast4
         )
-        async let here = Self.existsOnServer(document)
-        async let before = ids.count == 2 ? Self.sameNeighbourOnServer(charges.document(ids[0])) : false
-        async let after = ids.count == 2 ? Self.sameNeighbourOnServer(charges.document(ids[1])) : false
-        let (isHere, isBefore, isAfter) = await (here, before, after)
-        let found = isHere || isBefore || isAfter
-        if found { return .alreadyThere }
+        async let here = Self.lookupOnServer(document)
+        async let before = ids.count == 2 ? Self.lookupOnServer(charges.document(ids[0])) : .absent
+        async let after = ids.count == 2 ? Self.lookupOnServer(charges.document(ids[1])) : .absent
+        let (own, dayBefore, dayAfter) = await (here, before, after)
+        // Already there under its own day: the email filed it first. Both
+        // sources have reported it now, and it says so — see `bothSources` in
+        // shared/schema.md for what that buys (2026-12-28 review, INF-41).
+        if own.exists {
+            if own.source != "notification", !own.bothSources {
+                // Best effort, with a completion so the non-async overload is
+                // the one called: nothing waits on it.
+                document.updateData(["bothSources": true]) { _ in }
+            }
+            return .alreadyThere
+        }
+        for (neighbour, id) in zip([dayBefore, dayAfter], ids)
+        where neighbour.exists && BankNotification.neighbourIsSamePurchase(
+            filing: .notification, neighbourSource: neighbour.source, bothSources: neighbour.bothSources
+        ) {
+            charges.document(id).updateData(["bothSources": true]) { _ in }
+            return .alreadyThere
+        }
         var data: [String: Any] = [
             "usdCents": charge.usdCents,
             "date": date,
@@ -1022,45 +1047,40 @@ final class FirestoreService {
     /// follows goes ahead anyway — the rules settle a duplicate. A race, not a
     /// cancellation: the SDK's read does not stop when its task is cancelled.
     @MainActor
-    /// Whether a neighbouring day's charge is THIS purchase: it exists and the
-    /// email filed it. Unanswered in time reads as "not", like existsOnServer.
-    private static func sameNeighbourOnServer(_ document: DocumentReference) async -> Bool {
+    /// What the server holds under a charge id.
+    struct ChargeLookup: Sendable {
+        var exists = false
+        /// "notification" when a member filed it; nil when the ingestion did.
+        var source: String?
+        /// Both sources have already reported it under its own day.
+        var bothSources = false
+        static let absent = ChargeLookup()
+    }
+
+    /// One server read, bounded: unanswered in four seconds reads as absent,
+    /// because the Shortcut that calls this has its own deadline and a write
+    /// refused by the rules is still told apart afterwards.
+    private static func lookupOnServer(_ document: DocumentReference) async -> ChargeLookup {
         let checked = Settled()
         return await withCheckedContinuation { continuation in
             document.getDocument(source: .server) { snapshot, _ in
                 MainActor.assumeIsolated {
                     guard checked.claim() else { return }
                     guard let snapshot, snapshot.exists else {
-                        continuation.resume(returning: false)
+                        continuation.resume(returning: .absent)
                         return
                     }
-                    continuation.resume(returning: BankNotification.neighbourIsSamePurchase(
-                        filing: .notification,
-                        neighbourSource: snapshot.get("source") as? String
+                    continuation.resume(returning: ChargeLookup(
+                        exists: true,
+                        source: snapshot.get("source") as? String,
+                        bothSources: snapshot.get("bothSources") as? Bool ?? false
                     ))
                 }
             }
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(4))
                 guard checked.claim() else { return }
-                continuation.resume(returning: false)
-            }
-        }
-    }
-
-    private static func existsOnServer(_ document: DocumentReference) async -> Bool {
-        let checked = Settled()
-        return await withCheckedContinuation { continuation in
-            document.getDocument(source: .server) { snapshot, _ in
-                MainActor.assumeIsolated {
-                    guard checked.claim() else { return }
-                    continuation.resume(returning: snapshot?.exists ?? false)
-                }
-            }
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(4))
-                guard checked.claim() else { return }
-                continuation.resume(returning: false)
+                continuation.resume(returning: .absent)
             }
         }
     }
@@ -1146,10 +1166,12 @@ final class FirestoreService {
             .updateData(data, completion: reportingCompletion())
     }
 
-    func deleteExpense(householdId: String, expenseId: String) {
+    func deleteExpense(
+        householdId: String, expenseId: String, acknowledged: (@MainActor @Sendable () -> Void)? = nil
+    ) {
         db.collection("households").document(householdId)
             .collection("expenses").document(expenseId)
-            .delete(completion: reportingCompletion())
+            .delete(completion: reportingCompletion(acknowledged: acknowledged))
     }
 
     /// One-shot spent total for a past period: a single server-side SUM
@@ -1559,10 +1581,13 @@ final class FirestoreService {
 
     /// Charges in a statement's window. Bounded by date like every listener
     /// here — a charge carries no statement id, the window IS the query.
+    /// `onError`: as in listenServices — called INSTEAD of handing on an empty
+    /// list, which drew a statement with no charges and a zero total.
     func listenCardCharges(
         householdId: String,
         startDate: String,
         closingDate: String,
+        onError: (() -> Void)? = nil,
         onChange: @escaping ([CardCharge]) -> Void
     ) -> ListenerRegistration {
         db.collection("households").document(householdId)
@@ -1571,6 +1596,7 @@ final class FirestoreService {
             .whereField("date", isLessThanOrEqualTo: closingDate)
             .addSnapshotListener { [weak self] snapshot, error in
                 if let error { self?.reportListen("cardCharges", error) }
+                if snapshot == nil, let onError { onError(); return }
                 onChange(snapshot?.documents.compactMap {
                     Self.decode($0, as: CardCharge.self, in: "cardCharges")
                 } ?? [])

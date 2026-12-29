@@ -37,7 +37,8 @@ extension AppModel {
 
     var viewedPeriod: PeriodBudget? {
         guard let index = viewedPeriodIndex, periods.indices.contains(index) else {
-            return currentPeriod
+            // The newest when today is in none: see PeriodSelection.
+            return currentPeriod ?? periods.last
         }
         return periods[index]
     }

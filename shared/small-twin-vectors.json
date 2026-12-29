@@ -145,5 +145,69 @@
         "expected": false
       }
     ]
+  },
+  "periodSelection": {
+    "comment": "Which period a screen shows. `selection` is the start date somebody browsed to, or null for 'follow the current one'. A selection no longer in the loaded list falls back like null. The fallback is the current period, or — when today is in none, as on the first day of a period opened offline, before it can be materialised — the NEWEST one, so there is something to look at. iOS used to show nothing there, with no way to page back (2026-12-28 review, IOS-48). TS: resolveSelection in apps/web/src/lib/period-selection.ts. Swift: PeriodSelection.reselect.",
+    "cases": [
+      {
+        "name": "nothing chosen: the current one",
+        "startDates": [
+          "2026-12-05",
+          "2026-12-12",
+          "2026-12-19"
+        ],
+        "currentStart": "2026-12-19",
+        "selection": null,
+        "expected": "2026-12-19"
+      },
+      {
+        "name": "a browsed period stays",
+        "startDates": [
+          "2026-12-05",
+          "2026-12-12",
+          "2026-12-19"
+        ],
+        "currentStart": "2026-12-19",
+        "selection": "2026-12-05",
+        "expected": "2026-12-05"
+      },
+      {
+        "name": "a browsed period that left the list: the current one",
+        "startDates": [
+          "2026-12-12",
+          "2026-12-19"
+        ],
+        "currentStart": "2026-12-19",
+        "selection": "2026-12-05",
+        "expected": "2026-12-19"
+      },
+      {
+        "name": "today is in no period: the newest",
+        "startDates": [
+          "2026-12-05",
+          "2026-12-12"
+        ],
+        "currentStart": null,
+        "selection": null,
+        "expected": "2026-12-12"
+      },
+      {
+        "name": "today is in no period and the browsed one is gone: the newest",
+        "startDates": [
+          "2026-12-05",
+          "2026-12-12"
+        ],
+        "currentStart": null,
+        "selection": "2026-11-01",
+        "expected": "2026-12-12"
+      },
+      {
+        "name": "no periods at all",
+        "startDates": [],
+        "currentStart": null,
+        "selection": null,
+        "expected": null
+      }
+    ]
   }
 }

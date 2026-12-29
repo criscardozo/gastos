@@ -253,7 +253,11 @@ describe("neighbourIsSamePurchase (shared/bank-charge-id-vectors.json)", () => {
   it("runs every case, and there are cases to run", () => {
     expect(vectors.neighbourIsSamePurchase.cases.length).toBeGreaterThan(3);
     const wrong = vectors.neighbourIsSamePurchase.cases
-      .map((c) => [c.name, neighbourIsSamePurchase(c.filing, c.neighbourSource), c.expected])
+      .map((c) => [
+        c.name,
+        neighbourIsSamePurchase(c.filing, c.neighbourSource, c.bothSources),
+        c.expected,
+      ])
       .filter(([, got, expected]) => got !== expected);
     expect(wrong).toEqual([]);
   });

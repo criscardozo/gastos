@@ -39,7 +39,12 @@ struct CardsView: View {
                     .appFont(18, .bold)
                     .foregroundStyle(Theme.ink)
                     .padding(.bottom, 4)
-                if store.loading && store.statements.isEmpty {
+                if store.readFailed && store.statements.isEmpty {
+                    // Not "no statements yet": the read failed.
+                    Text(l10n.t("error.read.title"))
+                        .appFont(13, .semibold)
+                        .foregroundStyle(Theme.inkTertiary)
+                } else if store.loading && store.statements.isEmpty {
                     Text(l10n.t("common.loading"))
                         .appFont(13)
                         .foregroundStyle(Theme.inkTertiary)
@@ -54,7 +59,7 @@ struct CardsView: View {
                     // statement, whichever one the pager is showing.
                     CardChargesInbox(openClosingDate: store.statements.first?.closingDate)
                     if store.charges.isEmpty {
-                        Text(l10n.t("cards.noCharges"))
+                        Text(l10n.t(store.chargesFailed ? "error.read.title" : "cards.noCharges"))
                             .appFont(13)
                             .foregroundStyle(Theme.inkTertiary)
                             .frame(maxWidth: .infinity)
@@ -445,6 +450,10 @@ final class CardsStore {
     private(set) var statements: [CardStatement] = []
     private(set) var charges: [CardCharge] = []
     private(set) var loading = true
+    /// The statements could not be read: not the same as there being none.
+    private(set) var readFailed = false
+    /// The shown statement's charges could not be read: not an empty one.
+    private(set) var chargesFailed = false
     private(set) var rate: UsdArsRate?
 
     /// Index into `statements` (newest first). 0 is the open one.
@@ -500,11 +509,22 @@ final class CardsStore {
         self.fallbackRate = fallbackRate
         self.today = today
         // A failed read keeps the statements last read instead of emptying
-        // the screen; the read alert says what happened (IOS-28).
-        statementListener = db.listenCardStatements(householdId: householdId, onError: {}) { [weak self] docs in
+        // the screen; the read alert says what happened (IOS-28). It also
+        // ends "loading" and says the read failed: the first version of this
+        // passed an empty handler, so a refused FIRST read left the screen on
+        // "Cargando…" for good (2026-12-28 review, IOS-47).
+        readFailed = false
+        statementListener = db.listenCardStatements(
+            householdId: householdId,
+            onError: { [weak self] in
+                self?.readFailed = true
+                self?.loading = false
+            }
+        ) { [weak self] docs in
             guard let self else { return }
             let wasEmpty = self.statements.isEmpty
             self.statements = docs
+            self.readFailed = false
             self.loading = false
             if wasEmpty { self.restartCharges() }
         }
@@ -531,14 +551,18 @@ final class CardsStore {
         chargeListener?.remove()
         chargeListener = nil
         charges = []
+        chargesFailed = false
         guard let householdId, let db, let shown else { return }
         refreshRate(for: shown)
         chargeListener = db.listenCardCharges(
             householdId: householdId,
             startDate: shown.startDate,
-            closingDate: shown.closingDate
+            closingDate: shown.closingDate,
+            // Not an empty statement: the charges could not be read.
+            onError: { [weak self] in self?.chargesFailed = true }
         ) { [weak self] docs in
             self?.charges = docs
+            self?.chargesFailed = false
         }
     }
 

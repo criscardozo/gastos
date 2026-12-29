@@ -1329,7 +1329,14 @@ final class AppModel {
         // verification is cleared (2026-12-10 review, IOS-IMP-4). Which
         // expenses that applies to is BankChargeInbox.reopensCharge's call.
         reopenChargeBehind(expenseId: id, newUsdCents: nil)
-        firestore.deleteExpense(householdId: householdId, expenseId: id)
+        // The sums are the server's, so they are asked again once the server
+        // has the delete, not only now: a deleted document is in no snapshot,
+        // so nothing else ever tells this the write has landed (2026-12-28
+        // review, IOS-44).
+        firestore.deleteExpense(householdId: householdId, expenseId: id) { [weak self] in
+            self?.loadPastTotals(refreshAll: true)
+            self?.loadMonthTotal()
+        }
         loadPastTotals(refreshAll: true)  // the expense may belong to a past period
     }
 

@@ -58,6 +58,16 @@ overrides:
   # App Hosting and Functions deploys, which this project never does, and
   # node-gyp — whose own latest already asks ^8 — only to build re2.
   tar: ^8.0.2
+  # Back on 29/12/2026, each for an advisory published after the clean-out
+  # above; all three are development tooling and stay inside their major.
+  #   vite <7.3.8 (critical): its dev server. vitest's peer, never bundled.
+  #   semver 6.x <6.3.2 (medium): Babel's and eslint's copy. The 7.x copy
+  #     that everything else uses is not affected, so only 6.x is pinned.
+  #   hono <4.13.26 (low): reached through the MCP SDK that firebase-tools and
+  #     clasp ship, which this project never starts.
+  vite: ^7.3.8
+  semver@6: ^6.3.2
+  hono: ^4.13.26
   # The one that reaches the browser: exceljs 4.4.0 pins uuid 8.3.2, which is
   # missing a buffer bounds check in v3/v5/v6 when `buf` is passed. exceljs
   # does `const {v4} = require('uuid')` and calls it with no arguments, so the
@@ -99,6 +109,12 @@ overrides:
   #     bypassed when the root holds braces. Dev-only, through firebase-tools'
   #     archiver, exegesis and rimraf, with constant patterns; the fix exists
   #     only in 14.x.
+  #   unzipper <=0.12.4 (not_used, 29/12/2026): another Zip Slip, same
+  #     reason as the one above — exceljs never extracts an archive here.
+  #   zod 3.25.76 (tolerable_risk, 29/12/2026): a ReDoS in a string check,
+  #     fixed only in 4.x. It arrived with clasp 3.4.1 (latest still asks
+  #     ^3.25), which uses it to validate its own config and API responses on
+  #     this machine when `pnpm ingest:push` runs. Nothing untrusted reaches it.
   # If any parent ever ships a same-major fix, delete the dismissal and put the
   # override here instead.
 

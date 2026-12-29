@@ -121,7 +121,14 @@ enum BankNotification {
     /// Tuesday's never went in (2026-12-10 review, INF-11). The
     /// "neighbourIsSamePurchase" group in shared/bank-charge-id-vectors.json,
     /// run by the Gmail ingestion too.
-    static func neighbourIsSamePurchase(filing: FilingSource, neighbourSource: String?) -> Bool {
-        (neighbourSource == "notification") != (filing == .notification)
+    ///
+    /// `bothSources` is the neighbour's own flag: both sources have already
+    /// reported it under its own day, so this report is not its missing half
+    /// but another purchase (2026-12-28 review, INF-41).
+    static func neighbourIsSamePurchase(
+        filing: FilingSource, neighbourSource: String?, bothSources: Bool = false
+    ) -> Bool {
+        if bothSources { return false }
+        return (neighbourSource == "notification") != (filing == .notification)
     }
 }

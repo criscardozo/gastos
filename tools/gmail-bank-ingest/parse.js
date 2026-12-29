@@ -211,7 +211,10 @@ function neighbourChargeIds(date, usdCents, cardLast4) {
  * when absent. See the "neighbourIsSamePurchase" group in
  * shared/bank-charge-id-vectors.json, which iOS runs too.
  */
-function neighbourIsSamePurchase(filing, neighbourSource) {
+function neighbourIsSamePurchase(filing, neighbourSource, bothSources) {
+  // Both sources have already reported that neighbour under its own day, so
+  // this report is not its missing half: it is another purchase.
+  if (bothSources === true) return false;
   return (neighbourSource === "notification") !== (filing === "notification");
 }
 

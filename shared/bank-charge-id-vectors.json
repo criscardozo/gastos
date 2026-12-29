@@ -76,30 +76,48 @@
     ]
   },
   "neighbourIsSamePurchase": {
-    "_comment": "Whether a charge already filed under the day before or after is the purchase being filed now. Only when the OTHER source filed it: the email and the notification date one purchase differently near midnight, but one source never dates its own purchases a day apart. Before this, any neighbour counted, at any hour, so the same coffee bought on Monday and Tuesday with one card filed Monday only, and Tuesday's expense stayed unverified with nothing saying why (2026-12-10 review, INF-11). `filing` is the source doing the filing; `neighbourSource` is the neighbour's `source` field, null when absent (the ingestion writes none).",
+    "_comment": "Whether a charge already filed under the day before or after is the purchase being filed now. Only when the OTHER source filed it: the email and the notification date one purchase differently near midnight, but one source never dates its own purchases a day apart. Before this, any neighbour counted, at any hour, so the same coffee bought on Monday and Tuesday with one card filed Monday only, and Tuesday's expense stayed unverified with nothing saying why (2026-12-10 review, INF-11). `filing` is the source doing the filing; `neighbourSource` is the neighbour's `source` field, null when absent (the ingestion writes none). `bothSources` is the neighbour's own flag: true once BOTH sources have reported it under its own day (the second to arrive stamps it). A neighbour both have already reported cannot be the purchase being filed now — that one's report from the other source is accounted for — so it is a second purchase even from the other source. Without it, Monday's coffee filed by the notification swallowed Tuesday's when only the email reported Tuesday (2026-12-28 review, INF-41).",
     "cases": [
       {
         "name": "the email finds the notification's: same purchase",
         "filing": "email",
         "neighbourSource": "notification",
-        "expected": true
+        "expected": true,
+        "bothSources": false
       },
       {
         "name": "the email finds another email's: a second purchase",
         "filing": "email",
         "neighbourSource": null,
-        "expected": false
+        "expected": false,
+        "bothSources": false
       },
       {
         "name": "the notification finds the email's: same purchase",
         "filing": "notification",
         "neighbourSource": null,
-        "expected": true
+        "expected": true,
+        "bothSources": false
       },
       {
         "name": "the notification finds another notification's: a second purchase",
         "filing": "notification",
         "neighbourSource": "notification",
+        "expected": false,
+        "bothSources": false
+      },
+      {
+        "name": "the email finds the notification's, which the email already confirmed on its own day: a second purchase",
+        "filing": "email",
+        "neighbourSource": "notification",
+        "bothSources": true,
+        "expected": false
+      },
+      {
+        "name": "the notification finds the email's, which the notification already confirmed: a second purchase",
+        "filing": "notification",
+        "neighbourSource": null,
+        "bothSources": true,
         "expected": false
       }
     ]

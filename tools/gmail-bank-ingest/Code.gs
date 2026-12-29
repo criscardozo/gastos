@@ -50,7 +50,7 @@ var DEFAULT_LOOKBACK_DAYS = 7;
  * Script, the script could be any version: this says which one is running.
  * Change it with every edit to this file, parse.js, config.js or ping.js.
  */
-var INGEST_VERSION = "2026-12-11";
+var INGEST_VERSION = "2026-12-29";
 var SEEN_PROPERTY = "processedMessageIds";
 /** Enough ids to cover the lookback window many times over. */
 var SEEN_LIMIT = 400;
@@ -171,14 +171,24 @@ function runLocked() {
       for (var n = 0; n < neighbours.length && written === null; n++) {
         var found = chargeLookup(config, token, neighbours[n]);
         if (found.status === "error") written = found.detail;
-        else if (found.status === "present" && neighbourIsSamePurchase("email", found.source)) {
+        else if (
+          found.status === "present" &&
+          neighbourIsSamePurchase("email", found.source, found.bothSources)
+        ) {
           written = "exists";
+          // That neighbour has now been reported by both sources: say so on
+          // it, so the NEXT identical purchase beside it is not taken for
+          // this one's late half (INF-41). Best effort — a failed stamp only
+          // costs that distinction.
+          markBothSources(config, token, neighbours[n]);
         }
       }
       if (written === null) {
-        written = createCharge(
-          config, token, bankChargeId(charge.date, charge.usdCents, charge.cardLast4), charge,
-        );
+        var ownId = bankChargeId(charge.date, charge.usdCents, charge.cardLast4);
+        written = createCharge(config, token, ownId, charge);
+        // Already there under its own day: the notification filed it first.
+        // Both sources have reported it now.
+        if (written === "exists") markBothSources(config, token, ownId);
       }
       if (written === "created" || written === "exists") {
         seen.push(id);
@@ -453,7 +463,7 @@ function chargeLookup(config, token, chargeId) {
     encodeURIComponent(config.householdId) +
     "/bankCharges/" +
     encodeURIComponent(chargeId) +
-    "?mask.fieldPaths=source";
+    "?mask.fieldPaths=source&mask.fieldPaths=bothSources";
   var response = UrlFetchApp.fetch(url, {
     headers: { Authorization: "Bearer " + token },
     muteHttpExceptions: true,
@@ -463,7 +473,38 @@ function chargeLookup(config, token, chargeId) {
   if (code !== 200) return { status: "error", detail: "lookup HTTP " + code };
   var fields = JSON.parse(response.getContentText()).fields || {};
   var source = fields.source && fields.source.stringValue ? fields.source.stringValue : null;
-  return { status: "present", source: source };
+  var both = !!(fields.bothSources && fields.bothSources.booleanValue === true);
+  return { status: "present", source: source, bothSources: both };
+}
+
+/**
+ * Stamp `bothSources: true` on a charge the notification filed and this email
+ * has now reported too. Only that field (updateMask), only when the document
+ * exists, and never fatal: the charge is filed either way.
+ */
+function markBothSources(config, token, chargeId) {
+  var url =
+    "https://firestore.googleapis.com/v1/projects/" +
+    encodeURIComponent(config.projectId) +
+    "/databases/(default)/documents/households/" +
+    encodeURIComponent(config.householdId) +
+    "/bankCharges/" +
+    encodeURIComponent(chargeId) +
+    "?updateMask.fieldPaths=bothSources&currentDocument.exists=true";
+  try {
+    var response = UrlFetchApp.fetch(url, {
+      method: "patch",
+      contentType: "application/json",
+      headers: { Authorization: "Bearer " + token },
+      payload: JSON.stringify({ fields: { bothSources: { booleanValue: true } } }),
+      muteHttpExceptions: true,
+    });
+    if (response.getResponseCode() !== 200) {
+      console.warn("bank-ingest: could not mark " + chargeId + " as seen by both sources");
+    }
+  } catch (error) {
+    console.warn("bank-ingest: could not mark " + chargeId + ": " + error);
+  }
 }
 
 function createCharge(config, token, chargeId, charge) {

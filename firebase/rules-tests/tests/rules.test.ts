@@ -945,6 +945,23 @@ describe("households/{id}/bankCharges", () => {
     );
   });
 
+  it("a member may mark a charge as reported by both sources, and nothing else with it", async () => {
+    // INF-41: the notification stamps this when it finds the email already
+    // filed the purchase under the same day.
+    const ref = doc(db(env, ALICE), "households", HOUSEHOLD, "bankCharges", "gmail-1");
+    await assertFails(updateDoc(ref, { bothSources: false }));
+    await assertFails(updateDoc(ref, { bothSources: true, usdCents: 1 }));
+    await assertFails(updateDoc(ref, { bothSources: true, dismissedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { bothSources: true }));
+    // And the usual stamps still work on a charge that carries it.
+    await assertSucceeds(updateDoc(ref, { dismissedAt: serverTimestamp() }));
+    await assertFails(
+      updateDoc(doc(db(env, CAROL), "households", HOUSEHOLD, "bankCharges", "gmail-1"), {
+        bothSources: true,
+      }),
+    );
+  });
+
   it("nobody can rewrite what the bank said about a charge", async () => {
     await assertFails(
       updateDoc(doc(db(env, ALICE), "households", HOUSEHOLD, "bankCharges", "gmail-1"), {

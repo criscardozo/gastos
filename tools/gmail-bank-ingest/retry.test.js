@@ -93,7 +93,15 @@ describe("chargeLookup", () => {
   it("reads the neighbour's source, null when the field is absent (INF-11)", () => {
     expect(
       lookup(200, JSON.stringify({ fields: { source: { stringValue: "notification" } } })),
-    ).toEqual({ status: "present", source: "notification" });
-    expect(lookup(200, JSON.stringify({ name: "x" }))).toEqual({ status: "present", source: null });
+    ).toEqual({ status: "present", source: "notification", bothSources: false });
+    expect(lookup(200, JSON.stringify({ name: "x" }))).toEqual({
+      status: "present",
+      source: null,
+      bothSources: false,
+    });
+    // INF-41: whether both sources have already reported it.
+    expect(
+      lookup(200, JSON.stringify({ fields: { bothSources: { booleanValue: true } } })).bothSources,
+    ).toBe(true);
   });
 });

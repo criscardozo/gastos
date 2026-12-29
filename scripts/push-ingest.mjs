@@ -24,12 +24,13 @@
 // - Secrets are not part of it: the service-account key lives in the
 //   project's Script Properties, which clasp neither reads nor writes.
 
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 import { ScriptError, run } from "./lib/errors.mjs";
+import { deploymentReport, versionNumber } from "./lib/ingest-push.mjs";
 import { loadProject } from "./lib/project.mjs";
 
 async function main() {
@@ -50,40 +51,67 @@ async function main() {
   )?.[1];
   if (version === undefined) throw new ScriptError("Code.gs has no INGEST_VERSION.");
 
+  if (!existsSync(clasp)) {
+    throw new ScriptError(`clasp is not installed at ${clasp}. Run pnpm install.`);
+  }
+
   const stage = mkdtempSync(join(tmpdir(), "gastos-ingest-"));
-  for (const [from, to] of Object.entries(files)) cpSync(join(source, from), join(stage, to));
-  writeFileSync(join(stage, ".clasp.json"), JSON.stringify({ scriptId, rootDir: "." }));
-  console.log(`staged ${Object.keys(files).length} files for INGEST_VERSION ${version}`);
+  try {
+    for (const [from, to] of Object.entries(files)) cpSync(join(source, from), join(stage, to));
+    writeFileSync(join(stage, ".clasp.json"), JSON.stringify({ scriptId, rootDir: "." }));
+    console.log(`staged ${Object.keys(files).length} files for INGEST_VERSION ${version}`);
 
-  const claspRun = (args) => {
-    const result = spawnSync(clasp, args, { cwd: stage, encoding: "utf8" });
-    const out = `${result.stdout ?? ""}${result.stderr ?? ""}`;
-    // clasp prints its own errors; a non-zero exit is the only thing trusted.
-    if (result.status !== 0) {
-      throw new ScriptError(`clasp ${args[0]} failed (exit ${result.status}):\n${out}`);
+    // { ok, out }: clasp prints its own errors, and a non-zero exit (or no
+    // exit at all, when the binary could not be started) is the only thing
+    // trusted.
+    const clasped = (args) => {
+      const result = spawnSync(clasp, args, { cwd: stage, encoding: "utf8" });
+      const out = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+      const ok = result.status === 0;
+      const why = result.error ? result.error.message : `exit ${result.status}`;
+      return { ok, out, detail: ok ? "" : `${why}${out === "" ? "" : `: ${out}`}` };
+    };
+    const claspRun = (args) => {
+      const result = clasped(args);
+      if (!result.ok) throw new ScriptError(`clasp ${args[0]} failed (${result.detail})`);
+      return result.out;
+    };
+
+    // Who this publishes AS. The web app runs as whoever deploys it, so a
+    // push from a clasp session on another Google account would have "Traer
+    // ahora" read THAT account's mailbox (2026-12-28 review, INF-52). Printed
+    // rather than compared: the right address has no business in a public
+    // repository, and the person at the keyboard knows it on sight.
+    console.log(claspRun(["show-authorized-user"]).split("\n")[0]);
+
+    if (dryRun) {
+      console.log(claspRun(["show-file-status"]));
+      console.log("--dry-run: nothing pushed.");
+      return;
     }
-    return out;
-  };
 
-  if (dryRun) {
-    console.log(claspRun(["show-file-status"]));
-    console.log("--dry-run: nothing pushed.");
-    return;
+    console.log(claspRun(["push", "--force"]));
+    const created = claspRun(["create-version", `ingest ${version}`]);
+    const number = versionNumber(created);
+    if (number === null) throw new ScriptError(`No version number in:\n${created}`);
+    console.log(`version ${number}`);
+    // Every deployment is tried, even after one fails: the code is already
+    // pushed, so stopping at the first failure only leaves more of them behind.
+    const results = deploymentIds.map((id) => {
+      const moved = clasped(["update-deployment", id, "-V", String(number), "-d", `ingest ${version}`]);
+      return { id, ok: moved.ok, detail: moved.detail };
+    });
+    const report = deploymentReport(results, number);
+    if (!report.ok) throw new ScriptError(report.message);
+    console.log(report.message);
+    console.log(
+      `\nPushed. The next trigger run (at most 15 minutes) stamps version "${version}"\n` +
+        "on households/{id}/ingestStatus/latest; until it does, the old copy's stamp stays.",
+    );
+  } finally {
+    // Five small files and a project id; removed all the same, on every path.
+    rmSync(stage, { recursive: true, force: true });
   }
-
-  console.log(claspRun(["push", "--force"]).trim());
-  const created = claspRun(["create-version", `ingest ${version}`]);
-  const number = /version (\d+)/i.exec(created)?.[1];
-  if (number === undefined) throw new ScriptError(`No version number in:\n${created}`);
-  console.log(`version ${number}`);
-  for (const id of deploymentIds) {
-    claspRun(["update-deployment", id, "-V", number, "-d", `ingest ${version}`]);
-    console.log(`deployment ${id.slice(0, 12)}… -> version ${number}`);
-  }
-  console.log(
-    `\nPushed. The next trigger run (at most 15 minutes) stamps version "${version}"\n` +
-      "on households/{id}/ingestStatus/latest; until it does, the old copy's stamp stays.",
-  );
 }
 
 run(main, {

@@ -280,6 +280,7 @@ same card are one charge. Charges filed before this carry the Gmail message id.
 | `importedAt` | timestamp | When the ingestion filed it |
 | `dismissedAt` | timestamp \| absent | Set when a member discards the charge. Absent means pending. Server clock |
 | `source` | `"notification"` \| absent | `"notification"` when a member filed it from the BBVA notification; absent when the ingestion did |
+| `bothSources` | `true` \| absent | Both the email and the notification have reported this charge under its own day; the second to arrive stamps it. Only ever `true` |
 | `ruleUndoneAt` | timestamp \| absent | Set when a member undoes an expense a recurring rule filed from this charge. No rule run files it or asks about it again, on any client — it can still be filed by hand. Server clock. Until 2026-10-24 the undo lived only in the session that did it, so the next launch, the other client and iOS's background refresh filed the charge straight back |
 | `assignedAt` | timestamp \| absent | Set, together with `dismissedAt`, when the charge verified an expense. Never offered back under *Descartados*; the 48-hour sweep deletes it like a dismissal. Server clock. Since 2026-10-27 — before, a match deleted the charge |
 
@@ -301,7 +302,11 @@ and card under the neighbouring days' ids (`neighbours` in
 only a hit the OTHER source filed (`source` says which; `neighbourIsSamePurchase`
 in the same file). One source never dates its own purchases a day apart, so the
 same amount on the same card on consecutive days, reported the same way, is two
-purchases (2026-12-10 review, INF-11). The
+purchases (2026-12-10 review, INF-11). And a neighbour already stamped
+`bothSources` is never this purchase either: both of ITS reports are in, so a
+report arriving beside it belongs to another one. That covers the case the
+source alone could not — Monday's coffee filed by the notification, Tuesday's
+reported only by the email (2026-12-28 review, INF-41). The
 ingestion also files no email older than 36 hours: past the clients' 48-hour
 sweep a re-read could otherwise file a settled purchase as pending again.
 
